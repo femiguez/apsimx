@@ -1,12 +1,12 @@
 ## Script to test cores functionality
-## Last time running this was with R 4.4.2
-## future ‘1.34.0’
-## apsimx ‘2.8.253’
+## Last time running this was with R 4.5.2
+## future ‘1.70.0’
+## apsimx ‘2.8.280’
 
 library(apsimx)
 packageVersion("apsimx")
 library(future)
-options(apsimx.warn.versions = FALSE)
+packageVersion("future")
 
 apsimx_options(warn.versions = FALSE, allow.path.spaces = TRUE)
 
@@ -44,6 +44,7 @@ if(run.test.two.cores.sns){
     ## 2024-05-05      95.8 (Mac Pro 2021)
     ## 2024-08-12      61.92 (Dell Precision 7865)
     ## 2025-07-21      89.23 (Dell Precision 7865)
+    ## 2026-11-24      115 (~1.9 minutes)    (Mac 2017)
     
     ## The two core simulation seems to work when number of simulations are even for n - 1
     system.time(sns1 <- sens_apsimx(file = "Wheat.apsimx",
@@ -63,11 +64,34 @@ if(run.test.two.cores.sns){
     ## 2024-05-05                  55.77 (Mac Pro 2021)
     ## 2024-05-05                  27 (Mac Pro 2021 - 8 cores)
     ## 2025-07-21                 51.15 (Dell Precision 7865)
+    ## 2026-11-24                 83 (Mac 2017)
 
     ## Are the results identical?
     is.it.zero <- sum(colSums(sns0$grid.sims - sns1$grid.sims))
     if(is.it.zero > 0.5)
       stop("Results are not identical when cores = 1 and cores = 2")
+    
+    if(isFALSE(all.equal(sns0$grid.sims, sns1$grid.sims)))
+      stop("Results are no identical when using cores = 1 and cores = 2")
+    
+    ## Now with summary = "none"
+    system.time(sns0.1 <- sens_apsimx(file = "Wheat.apsimx",
+                                      src.dir = ".",
+                                      parm.paths = c(pp1, pp2),
+                                      summary = "none",
+                                      grid = grd))
+    ## 2026-11-24                 101 (Mac 2017)
+    
+    system.time(sns1.1 <- sens_apsimx(file = "Wheat.apsimx",
+                                      src.dir = ".",
+                                      parm.paths = c(pp1, pp2),
+                                      grid = grd,
+                                      summary = "none",
+                                      cores = 2))
+    ## 2026-11-24                 75.9 (Mac 2017)
+    
+    if(isFALSE(all.equal(sns0.1$grid.sims, sns1.1$grid.sims)))
+      stop("Results are no identical when using cores = 1 and cores = 2")
 
     ## Testing having uneven number of simulations to parallelize
     grd2 <- grd[1:8, ]
@@ -242,5 +266,71 @@ if(run.test.save.cores.sns){
                                   parm.paths = c(pp1, pp2),
                                   grid = grd,
                                   save = "wheat_int_results.csv"))
+
+}
+
+### Testing aggregate function ----
+
+run.test.aggregate.cores.sns <- FALSE
+
+if(run.test.aggregate.cores.sns){
+  
+  tmp.dir <- tempdir()
+  setwd(tmp.dir)
+  ex.dir <- auto_detect_apsimx_examples()
+  
+  file.copy(file.path(ex.dir, "Wheat.apsimx"), ".")
+  
+  pp1 <- inspect_apsimx("Wheat.apsimx", src.dir = ".",
+                        node = "Manager", parm = list("Fertilise", 1))
+  pp1 <- paste0(pp1, ".Amount")
+  
+  pp2 <- inspect_apsimx("Wheat.apsimx", src.dir = ".",
+                        node = "Manager", parm = list("Sow using", 10))
+  pp2 <- paste0(pp2, ".Population")
+  
+  ## The names in the grid should (partially) match the parameter path names
+  grd <- expand.grid(Fertilise = c(50, 100, 150), Population = c(100, 200, 300))
+  
+  ## This takes 1 minute
+  system.time(snsa1 <- sens_apsimx(file = "Wheat.apsimx",
+                                   src.dir = ".",
+                                   parm.paths = c(pp1, pp2),
+                                   grid = grd,
+                                   summary = "none",
+                                   cores = 2)) 
+  
+  summary(snsa1) ## This returns a warning as it should
+  
+  snsa1.mean <- aggregate(snsa1, FUN = "mean")
+  summary(snsa1.mean)
+  
+  snsa1.max <- aggregate(snsa1, FUN = "max")
+  summary(snsa1.max)
+
+  snsa1.var <- aggregate(snsa1, FUN = "var")
+  summary(snsa1.var)
+
+  ## Are these results identical as pre-summarizing the results?
+  
+  system.time(snsa1.mean0 <- sens_apsimx(file = "Wheat.apsimx",
+                                         src.dir = ".",
+                                         parm.paths = c(pp1, pp2),
+                                         grid = grd,
+                                         summary = "mean",
+                                         cores = 2)) 
+
+  ### Summary results appear to be identical
+  s1a <- summary(snsa1.mean0, select = "Grain.Number")  
+  s2a <- summary(snsa1.mean, select = "Grain.Number") 
+  
+  if(isFALSE(all.equal(s1a, s2a)))
+    stop("'s1a' and 's2a' summaries are not identical")
+  
+  s3a <- summary(snsa1.mean0, select = "Yield")  
+  s4a <- summary(snsa1.mean, select = "Yield") 
+
+  if(isFALSE(all.equal(s3a, s4a)))
+    stop("'s3a' and 's4a' summaries are not identical")
 
 }

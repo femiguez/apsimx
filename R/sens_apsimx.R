@@ -418,7 +418,8 @@ sens_apsimx <- function(file,
             names(sim.sd.na) <- nms.sim
             sims.lst[[j]] <- sim.sd.na
           }else{
-            sims.lst[[j]] <- sens_summary(simc[[j]], summary = summary, grid = grid, i.index = .i, col.class.numeric = col.class.numeric)
+            i2 <- .i - (length(simc) - j)
+            sims.lst[[j]] <- sens_summary(simc[[j]], summary = summary, grid = grid, i.index = i2, col.class.numeric = col.class.numeric)
           }
         }
         sim.sd <- do.call(rbind, sims.lst)
@@ -429,7 +430,8 @@ sens_apsimx <- function(file,
         ## Before they are merged both should be data.frames
         sims.lst <- vector("list", length = length(simc))
         for(j in seq_len(length(simc))){
-          sims.lst[[j]] <- sens_summary(simc[[j]], summary = summary, grid = grid, i.index = .i, col.class.numeric = col.class.numeric)
+          i2 <- .i - (length(simc) - j)
+          sims.lst[[j]] <- sens_summary(simc[[j]], summary = summary, grid = grid, i.index = i2, col.class.numeric = col.class.numeric)
         }
         sim.sd <- do.call(rbind, sims.lst)
       }
@@ -518,8 +520,10 @@ sens_apsimx <- function(file,
 }
 
 ## Function to apply summary
-sens_summary <- function(sim, summary = c("mean", "max", "var", "sd", "none"),
-                         grid, i.index,
+sens_summary <- function(sim, 
+                         summary = c("mean", "max", "var", "sd", "none"),
+                         grid, 
+                         i.index,
                          col.class.numeric){
 
   summary <- match.arg(summary)
@@ -712,4 +716,62 @@ print.sens_apsim <- function(x, ..., variables = FALSE, summary = FALSE){
   ### Print data.frame summary
   if(summary) print(summary(x$grid.sims))
 
+}
+
+
+
+#' Aggregation of results from sensitivity analysis
+#'
+#' @param x object of class \sQuote{sens_apsim}
+#' @param ... additional arguments passed to other functions
+#' @param by not developed yet, but could be used to aggregate taking into account years or simulation name
+#' @param FUN scalar function as used in \code{\link{aggregate}}
+#' @returns and object of class \sQuote{sens_apsim}, but aggregated by some scalar function
+#' @export
+#'
+#' @examples
+#' ## forthcoming
+aggregate.sens_apsim <- function(x, ..., by, FUN){
+  
+  if(attr(x$grid.sims, "summary") != "none")
+    stop("aggregate should be applied to an object which has not been summarized", call. = FALSE)
+  
+  if(is.null(x$grid.sims$Date)){
+    if(is.null(x$grid.sims$Clock.Today)){
+      stop("'Clock.Today' not found in 'grid.sims'")
+    }else{
+      tdate <- try(as.Date(sapply(x$grid.sims$Clock.Today, function(x) strsplit(x, "")[[1]][1])), silent = TRUE)
+      if(inherits(tdate, 'try-error'))
+        stop("Could not find 'Date' column in 'grid.sims' and failed to create 'Date' column", call. = FALSE)
+    }
+  }
+  
+  if(!missing(by)){
+    stop("Not used at the moment", call. = FALSE)
+  }
+  
+  wnv <- sapply(x$grid.sims, is.numeric)
+  wnvn <- names(x$grid.sims)[wnv]
+  x$grid.sims <- subset(x$grid.sims, select = wnvn)
+  nms.resp.var <- setdiff(names(x$grid.sims), names(x$grid))
+  l.nms.resp.var <- length(nms.resp.var)
+  
+  mat <- matrix(nrow = nrow(x$grid), ncol = l.nms.resp.var)
+  
+  lhs <- paste0("cbind(", paste(nms.resp.var, collapse = ","), ")")
+  rhs <- paste(names(x$grid), collapse = "+")
+  if(!is.null(x$grid.sims$SimulationName)) rhs <- c(rhs, "SimulationName")
+  frm <- as.formula(paste(lhs, "~", rhs))
+  x$grid.sims <- aggregate(frm, data = x$grid.sims, FUN = FUN)
+  ## x$grid.sims[[".Year"]] <- NULL
+  if(is.character(FUN)){
+    attr(x$grid.sims, "summary") <- FUN    
+  }else{
+    attr(x$grid.sims, "summary") <- deparse(substitute(FUN))
+  }
+
+  if(nrow(x$grid) != nrow(x$grid.sims))
+    stop("'aggregate' did not results in the correct number of rows")
+  
+  return(x) 
 }

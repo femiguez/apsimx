@@ -359,6 +359,7 @@ if(run.apsim.met){
   plot(mettt, met.var = "classic_tt", summary = TRUE)
   plot(mettt, met.var = "high_classic_tt", summary = TRUE)
   plot(mettt, met.var = "high_classic_tt", summary = TRUE, climatology = TRUE)
+  plot(mettt, met.var = "Classic_TT", climatology = TRUE)
 
   plot(mettt, met.var = "heatstress_tt", summary = TRUE, climatology = TRUE)
 

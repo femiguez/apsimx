@@ -460,16 +460,32 @@ if(run.apsimx.edit){
   
   ex.dir <- auto_detect_apsimx_examples()
   
-  ex2r <- dir(ex.dir)[c(4, 6, 22, 25, 28, 40, 41, 49)]
+  ## ex2r <- dir(ex.dir)[c(4, 6, 22, 25, 28, 40, 41, 49)]
+  
+  ex2r <- c("Barley.apsimx", "Canola.apsimx", "Maize.apsimx",
+            "Oats.apsimx", "Peanut.apsimx", "Sorghum.apsimx",
+            "Soybean.apsimx", "Wheat.apsimx") 
   
   for(i in ex2r){
-    inspect_apsimx(file.path(ex.dir, i),
-                   node = "Manager",
-                   parm = list("sowing", NA))
+    itry <- try(inspect_apsimx(file.path(ex.dir, i),
+                               node = "Manager",
+                               parm = list("sowing", NA)),
+                silent = TRUE)
     
-    inspect_apsimx(file.path(ex.dir, i),
-                   node = "Manager",
-                   parm = list("sowing", 0))
+    if(inherits(itry, 'try-error')){
+      message(paste("Failed simulation:", i))
+      stop("Couldn't find one of the files")
+    }
+    
+    itry2 <- try(inspect_apsimx(file.path(ex.dir, i),
+                                node = "Manager",
+                                parm = list("sowing", 0)),
+                 silent = TRUE)
+    
+    if(inherits(itry2, 'try-error')){
+      message(paste("Failed simulation:", i))
+      stop("Couldn't find one of the files")
+    }
   }
   
   i <- "Factorial.apsimx"

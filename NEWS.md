@@ -1,6 +1,9 @@
 **NEWS**
 
-## apsimx 2.8.2XX
+## apsimx 2.8.2XX - 2026-11-20
+
+- full paths for files are allowed, so argument 'src.dir' is not 
+generally needed
 
 - changes to add_column_apsim_met, which now do not allow to simply add
 a column to a 'met' data frame without providing units

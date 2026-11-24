@@ -115,7 +115,6 @@ apsimx <- function(file = "",
                           shQuote(normalizePath(file.name.path)))
     }
     if(!missing(xargs)) run.strng <- paste(run.strng, xargs$xargs.string)
-    browser()
     shell(cmd = run.strng, translate = TRUE, intern = intern)
   }
 
