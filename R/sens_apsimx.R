@@ -721,17 +721,26 @@ print.sens_apsim <- function(x, ..., variables = FALSE, summary = FALSE){
 
 
 #' Aggregation of results from sensitivity analysis
-#'
+#' 
+#' argument \sQuote{by} should be used with caution. It will
+#' try to aggregate results according to additional variables,
+#' but this also creates a new grid. The main reason for wanting to 
+#' do this might be to compute a subsequent sensitivity analysis 
+#' considering, for example, the \sQuote{year} or \sQuote{SimulationName}
+#'  
+#' @name aggregate.sens_apsim
 #' @param x object of class \sQuote{sens_apsim}
-#' @param ... additional arguments passed to other functions
-#' @param by not developed yet, but could be used to aggregate taking into account years or simulation name
+#' @param by perform aggregation by a variable in the simulation grid 
 #' @param FUN scalar function as used in \code{\link{aggregate}}
-#' @returns and object of class \sQuote{sens_apsim}, but aggregated by some scalar function
+#' @param ... additional arguments passed to other functions
+#' @returns an object of class \sQuote{sens_apsim}, but aggregated by some scalar function.
+#' If argument \sQuote{by} is present, a new \sQuote{grid} will be created
 #' @export
-#'
 #' @examples
-#' ## forthcoming
-aggregate.sens_apsim <- function(x, ..., by, FUN){
+#' ## An example for this function would require running
+#' ## function sens_apsimx first with summary = "none" 
+#' ## and then applying it. After that, use summary. 
+aggregate.sens_apsim <- function(x, by, FUN, ...){
   
   if(attr(x$grid.sims, "summary") != "none")
     stop("aggregate should be applied to an object which has not been summarized", call. = FALSE)
@@ -741,37 +750,70 @@ aggregate.sens_apsim <- function(x, ..., by, FUN){
       stop("'Clock.Today' not found in 'grid.sims'")
     }else{
       tdate <- try(as.Date(sapply(x$grid.sims$Clock.Today, function(x) strsplit(x, "")[[1]][1])), silent = TRUE)
-      if(inherits(tdate, 'try-error'))
+      if(inherits(tdate, 'try-error')){
         stop("Could not find 'Date' column in 'grid.sims' and failed to create 'Date' column", call. = FALSE)
+      }else{
+       x$grid.sims$Date <- tdate 
+      }
     }
   }
-  
-  if(!missing(by)){
-    stop("Not used at the moment", call. = FALSE)
+
+  if(missing(by)){
+    wnv <- sapply(x$grid.sims, is.numeric)
+    wnvn <- names(x$grid.sims)[wnv]
+    x$grid.sims <- subset(x$grid.sims, select = wnvn)
+    nms.resp.var <- setdiff(names(x$grid.sims), names(x$grid))
+    lhs <- paste0("cbind(", paste(nms.resp.var, collapse = ","), ")")
+    rhs <- paste(names(x$grid), collapse = "+")
+    frm <- stats::as.formula(paste(lhs, "~", rhs))
+    x$grid.sims <- aggregate(frm, data = x$grid.sims, FUN = FUN)    
+    
+    if(nrow(x$grid) != nrow(x$grid.sims))
+      stop("'aggregate' did not results in the correct number of rows")
+    
+  }else{
+    
+    wnv <- sapply(x$grid.sims, is.numeric)
+    wnvn <- names(x$grid.sims)[wnv]
+
+    if(inherits(by, "formula")) 
+      by <- all.vars(by)
+    
+    if(!is.character(by))
+      stop("'by' should be a character or formula")
+    
+    yr <- grep("year", by, value = TRUE, ignore.case = TRUE)
+    
+    if(length(yr) != 0){
+      if(yr %in% names(x$grid.sims)){
+        warning(paste(yr, "is already present in simulation grid"))
+      }else{
+        tyr <- try(as.numeric(format(x$grid.sims$Date, "%Y")), silent = TRUE)
+        if(inherits(tyr, 'try-error')){
+          stop("Failed to create year column in simulation grid")
+        }else{
+          x$grid.sims[[yr]] <- tyr           
+        }
+      }
+    }
+    
+    if(!all(by %in% names(x$grid.sims)))
+        stop("'by' is not present in simulation grid")
+    
+    x$grid.sims <- subset(x$grid.sims, select = c(wnvn, by))
+    nms.resp.var <- setdiff(names(x$grid.sims), c(names(x$grid), by))
+    lhs <- paste0("cbind(", paste(nms.resp.var, collapse = ","), ")")  
+    rhs <- paste(c(names(x$grid), by), collapse = "+")
+    frm <- stats::as.formula(paste(lhs, "~", rhs))
+    x$grid.sims <- aggregate(frm, data = x$grid.sims, FUN = FUN)  
+    x$grid <- subset(x$grid.sims, select = c(names(x$grid), by))
   }
-  
-  wnv <- sapply(x$grid.sims, is.numeric)
-  wnvn <- names(x$grid.sims)[wnv]
-  x$grid.sims <- subset(x$grid.sims, select = wnvn)
-  nms.resp.var <- setdiff(names(x$grid.sims), names(x$grid))
-  l.nms.resp.var <- length(nms.resp.var)
-  
-  mat <- matrix(nrow = nrow(x$grid), ncol = l.nms.resp.var)
-  
-  lhs <- paste0("cbind(", paste(nms.resp.var, collapse = ","), ")")
-  rhs <- paste(names(x$grid), collapse = "+")
-  if(!is.null(x$grid.sims$SimulationName)) rhs <- c(rhs, "SimulationName")
-  frm <- as.formula(paste(lhs, "~", rhs))
-  x$grid.sims <- aggregate(frm, data = x$grid.sims, FUN = FUN)
-  ## x$grid.sims[[".Year"]] <- NULL
+
   if(is.character(FUN)){
     attr(x$grid.sims, "summary") <- FUN    
   }else{
     attr(x$grid.sims, "summary") <- deparse(substitute(FUN))
   }
 
-  if(nrow(x$grid) != nrow(x$grid.sims))
-    stop("'aggregate' did not results in the correct number of rows")
-  
   return(x) 
 }

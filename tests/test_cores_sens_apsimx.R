@@ -333,4 +333,7 @@ if(run.test.aggregate.cores.sns){
   if(isFALSE(all.equal(s3a, s4a)))
     stop("'s3a' and 's4a' summaries are not identical")
 
+  snsa1a <- aggregate(snsa1, by = "year", FUN = max)
+  snsa1a
+
 }

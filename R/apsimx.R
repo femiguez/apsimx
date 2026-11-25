@@ -1160,7 +1160,7 @@ assign('.run.local.tests', TRUE, apsimx.options)
 #' @import DBI jsonlite knitr RSQLite xml2 
 #' @importFrom utils head read.table write.table packageVersion
 #' @importFrom tools file_path_sans_ext file_ext
-#' @importFrom stats aggregate anova coef cor cov2cor deviance lm optim pnorm qt quantile var sd setNames sigma terms reformulate
+#' @importFrom stats aggregate anova as.formula coef cor cov2cor deviance lm optim pnorm qt quantile var sd setNames sigma terms reformulate
 NULL
 
 utils::globalVariables(".data")
