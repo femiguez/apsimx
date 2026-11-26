@@ -440,10 +440,10 @@ optim_apsimx <- function(file,
     }
 
     xargs <- list(...)
-    verbose <- FALSE; cores <- 1L
+    verbose <- TRUE; cores <- 1L
+    pb <- utils::txtProgressBar(min = 1, max = nrow(grid), style = 3)
     if(!is.null(xargs$verbose)){
       verbose <- ifelse(xargs$verbose, TRUE, FALSE)
-      pb <- utils::txtProgressBar(min = 1, max = nrow(grid), style = 3)
     }
 
     if(!is.null(xargs$cores)){

@@ -126,6 +126,8 @@ Pianosa et al (2016). Sensitivity analysis of environmental models: A systematic
 \doi{10.1016/j.envsoft.2016.02.008}
 
 Saltelli et al. . Global Sensitivity Analysis.
+
+Variables which have zero variance or are not numeric are dropped from the analysis.
 }
 \note{
 The summary function is stored as an attribute of the data frame \sQuote{grid.sims}.

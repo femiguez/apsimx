@@ -557,6 +557,8 @@ sens_summary <- function(sim,
 
 #' The argument \sQuote{formula} can be as in \code{\link{lm}}. The response
 #' can be omitted.
+#' 
+#' Variables which have zero variance or are not numeric are dropped from the analysis. 
 #'
 #' @rdname sens_apsimx
 #' @description Summary computes variance-based sensitivity indexes from an object of class \sQuote{sens_apsim}
@@ -602,6 +604,7 @@ summary.sens_apsim <- function(object, ..., formula, scale = FALSE, select = "al
     select <- nms.resp.var[unique(gsel.col)]
   }
 
+  X <- object$grid.sims[, names(object$grid), drop = FALSE]
   object$grid.sims <- subset(object$grid.sims, select = select)
 
   num.resp.var <- ncol(object$grid.sims) - ncol(object$grid)
@@ -609,8 +612,9 @@ summary.sens_apsim <- function(object, ..., formula, scale = FALSE, select = "al
   wrn <- NULL
 
   for(.i in seq_along(nms.resp.var)){
-    X <- object$grid
-    y <- object$grid.sims[,nms.resp.var[.i]]
+    
+    y <- object$grid.sims[[nms.resp.var[.i]]]
+    
     if(suppressWarnings(var(y, na.rm = TRUE) == 0) || is.character(y[1]) || !is.numeric(y)) next
 
     if(scale){
@@ -618,7 +622,7 @@ summary.sens_apsim <- function(object, ..., formula, scale = FALSE, select = "al
         stop("Scale can only be applied to numeric inputs", call. = FALSE)
       dat <- data.frame(y = y, scale(X))
     }else{
-      dat <- data.frame(y, as.data.frame(sapply(X, function(x) as.factor(as.character(x)))))
+      dat <- data.frame(y = y, as.data.frame(sapply(X, function(x) as.factor(as.character(x)))))
     }
 
     if(missing(formula) || formula == 1L){
@@ -717,8 +721,6 @@ print.sens_apsim <- function(x, ..., variables = FALSE, summary = FALSE){
   if(summary) print(summary(x$grid.sims))
 
 }
-
-
 
 #' Aggregation of results from sensitivity analysis
 #' 
