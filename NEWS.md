@@ -2,6 +2,19 @@
 
 ## apsimx 2.8.2XX - 2026-11-20
 
+- improvements to optim_apsimx. Since some parameter value
+combinations can result in failed APSIM simulations, this is 
+better handled through an argument 'debug'. The function will
+turn fails (or partial fails) but returning NA. If debug equals
+TRUE, then fails will result in an error. This works for default 
+method in optim (Nelder-Mead) and with option 'grid'.
+
+- improvements to sens_apsimx with better implementation of 
+cores and summary = 'none'. Also, an aggregate function allows 
+for different types of aggregation after the sensitivity was run.
+This allows for trying different was of summarizing the results and
+the impact on sensitivity indexes.
+
 - full paths for files are allowed, so argument 'src.dir' is not 
 generally needed
 

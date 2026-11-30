@@ -17,6 +17,7 @@ optim_apsimx(
   root,
   initial.values,
   grid,
+  debug = FALSE,
   ...
 )
 }
@@ -56,6 +57,10 @@ list. At the moment, it is not possible to check if these are appropriate (corre
 \item{grid}{grid used when \sQuote{type = grid}. Columns should be parameters and rows different values for
 those parameters.}
 
+\item{debug}{whether to turn an instance of a failed simulation to NA (default) and ignore it or to generate
+error messages that can help diagnose the reason of the failed simulation. The default Nelder-Mead (and grid) 
+can handle NA but the other methods don't.}
+
 \item{...}{additional arguments to be passed to the optimization algorithm. See \code{\link[stats]{optim}}}
 }
 \value{
@@ -67,10 +72,12 @@ It is a wrapper for running APSIM-X and optimizing parameters using \code{\link[
 \details{
 Simple optimization for APSIM Next Generation
 
-* At the moment it is required to provide starting values for the parameters of interest.
+* It is recommended to provide starting values for the parameters of interest.
+There is an attempt to retrieving them from the file, but it can fail.
 
 * It is suggested that you keep a backup of the original file. This function
-will edit and overwrite the file during the optimization.
+will edit and overwrite the file during the optimization. This function will
+still create a backup version of the file ending in \sQuote{-optim-backup.apsimx}
 
 * When you use the parm.vector.index you cannot edit two separate elements of
 a vector at the same time. This should be used to target a single element of
@@ -80,7 +87,14 @@ a vector only. (I can add this feature in the future if it is justified.)
 values. A value of 1 would correspond to the inital value of the parameter.
 The \sQuote{lower} and \sQuote{upper} (or \sQuote{ub} and \sQuote{lb}) are also scaled
 to the initial values of the parameters. So, for example, if your initial value is 20
-and you provide an upper bound of 5, it means that the actual upper value that you are allowing for is 100.
+and you provide an upper bound of 5, it means that the actual upper value that you are 
+allowing for is 100.
+
+* APSIM simulations can fail for certain combination of parameter values inputs. With the
+recent argument \sQuote{debug}, these failed simulations will result in warnings and it will
+allow options such as Nelder-Mead and grid to continue to run with out stopping. The 
+evaluation of the objective function will result in NA in these cases. Other options 
+do not tolerate NAs, so this will not work in those cases. 
 
 * I have tested other optimizers and packages, but I think these are enough for most purposes. I tried
 function stats::nlm (but it does not support bounds and it can fail), package 'optimx' is a bit messy and it
