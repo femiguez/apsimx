@@ -2,6 +2,9 @@
 
 ## apsimx 2.8.2XX - 2026-11-20
 
+- edit_apsimx with node = "Other" can now work with a longer
+root (length of 5)
+
 - improvements to optim_apsimx. Since some parameter value
 combinations can result in failed APSIM simulations, this is 
 better handled through an argument 'debug'. The function will

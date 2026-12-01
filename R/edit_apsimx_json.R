@@ -20,6 +20,9 @@
 #'  unexpected effects. It is possible to create additional lines, but only by using \sQuote{Date} first. This feature
 #'  has not been tested much so use it carefully.
 #'  
+#'  When node equals Other, the parm.path argument is needed. The function will try to \sQuote{guess} the 
+#'  \sQuote{root} that needs to be used for further editing. Currently, the \sQuote{root} length maximum is 5.
+#'  
 #' @name edit_apsimx
 #' @param file file ending in .apsimx to be edited (JSON)
 #' @param src.dir directory containing the .apsimx file to be edited; defaults to the current working directory
@@ -81,7 +84,8 @@ edit_apsimx <- function(file,
                         node = c("Clock", "Weather", "Soil", "SurfaceOrganicMatter", "MicroClimate", "Crop", "Manager", "Report", "Operations", "Other"),
                         soil.child = c("Metadata", "Water", "SoilWater", "Organic", "Physical", "Analysis", "Chemical", "InitialWater", "Sample", "Solute", "NO3", "NH4", "Urea", "Swim3"),
                         manager.child = NULL,
-                        parm = NULL, value = NULL, 
+                        parm = NULL, 
+                        value = NULL, 
                         overwrite = FALSE,
                         edit.tag = "-edited",
                         parm.path = NULL,
@@ -125,7 +129,6 @@ edit_apsimx <- function(file,
   ## Parse apsimx file (JSON)
   apsimx_json <- jsonlite::read_json(file.path(src.dir, file))
 
-  ## apsimx_json <<- apsimx_json
   ## Where is the 'Core' simulation?
   children.names <- sapply(apsimx_json$Children, FUN = function(x) x$`$type`)
   wcore <- grep("Core.Simulation", children.names)
@@ -134,7 +137,7 @@ edit_apsimx <- function(file,
   ## When node == "Other" root should always be missing
   ## The problem is that I have to guess it
   ## We should be able to use node == "Other" even if root is not missing
-  if(node == "Other" && is.null(root) && length(wcore) > 1){
+  if(node == "Other" && is.null(root) && length(wcore) > 1 || node == "Other" && is.null(root) && length(wcore) == 0){
     ## Process 'parm'
     if(is.null(parm.path))
       stop("parm.path is missing")
@@ -156,7 +159,7 @@ edit_apsimx <- function(file,
       if(length(wroot1) == 0)
         stop(paste("Second element of parm did not match:", root.names.level.1), call. = FALSE)
       ## Need to test if the fourth element of pparm is a node
-      nodes <- c("Clock", "Weather", "Soil", "SurfaceOrganicMatter", "MicroClimate", "Crop", "Manager","Report", "Operations", "Other", "Field")
+      nodes <- c("Clock", "Weather", "Soil", "SurfaceOrganicMatter", "MicroClimate", "Crop", "Manager", "Report", "Operations", "Other", "Field")
       if(pparm[4] %in% nodes){
         ## This amounts to guessing that root should be of length 1
         root <- list(pparm[3])
@@ -180,6 +183,30 @@ edit_apsimx <- function(file,
           if(length(wroot3) == 0)
             stop(paste("Fourth element of parm did not match:", root.names.level.3), call. = FALSE)
         }
+        
+        if(pparm[6] %in% nodes){
+          root <- list(pparm[3], pparm[4], pparm[5])
+        }else{
+          root.names.level.4 <- vapply(apsimx_json$Children[[wroot1]]$Children[[wroot2]]$Children[[wroot3]]$Children, 
+                                       FUN = function(x) x$Name, 
+                                       FUN.VALUE = "character")
+          root4 <- pparm[6]
+          wroot4 <- grep(as.character(root4), root.names.level.4)    
+          if(length(wroot4) == 0)
+            stop(paste("Fifth element of parm did not match:", root.names.level.4), call. = FALSE)
+        }
+        
+        if(pparm[7] %in% nodes){
+          root <- list(pparm[3], pparm[4], pparm[5], pparm[6])
+        }else{
+          root.names.level.5 <- vapply(apsimx_json$Children[[wroot1]]$Children[[wroot2]]$Children[[wroot3]]$Children[[wroot4]]$Children, 
+                                       FUN = function(x) x$Name, 
+                                       FUN.VALUE = "character")
+          root5 <- pparm[7]
+          wroot5 <- grep(as.character(root5), root.names.level.5)    
+          if(length(wroot5) == 0)
+            stop(paste("Sixth element of parm did not match:", root.names.level.5), call. = FALSE)
+        }
       }      
     }
   }
@@ -192,8 +219,9 @@ edit_apsimx <- function(file,
     }else{
       ## Parse root
       root <- parse_root(root)
-      if(length(root) > 3)
-        stop("At the moment 3 is the maximum length for root", call. = TRUE)
+      if(length(root) > 5){
+        stop("At the moment 5 is the maximum length for root", call. = TRUE)
+      }
       if(length(root) == 1){
         root.node.0.names <- sapply(apsimx_json$Children, function(x) x$Name)
         wcore1 <- grep(as.character(root), root.node.0.names)
@@ -230,9 +258,58 @@ edit_apsimx <- function(file,
           stop("no root node label in position 3 found or root is not unique")
         parent.node <- apsimx_json$Children[[wcore1]]$Children[[wcore2]]$Children[[wcore3]]$Children        
       }
+      if(length(root) == 4){
+        root.node.0.names <- sapply(apsimx_json$Children, function(x) x$Name)
+        wcore1 <- grep(as.character(root[1]), root.node.0.names)
+        if(length(wcore1) == 0 || length(wcore1) > 1)
+          stop("no root node label in position 1 found or root is not unique")
+        root.node.0 <- apsimx_json$Children[[wcore1]]
+        root.node.0.child.names <- sapply(root.node.0$Children, function(x) x$Name)
+        wcore2 <- grep(as.character(root[2]), root.node.0.child.names)
+        if(length(wcore2) == 0 || length(wcore2) > 1)
+          stop("no root node label in position 2 found or root is not unique")
+        root.node.1 <- apsimx_json$Children[[wcore1]]$Children[[wcore2]]
+        root.node.1.child.names <- sapply(root.node.1$Children, function(x) x$Name)  
+        wcore3 <- grep(as.character(root[3]), root.node.1.child.names)
+        if(length(wcore3) == 0 || length(wcore3) > 1)
+          stop("no root node label in position 3 found or root is not unique")
+        root.node.2 <- apsimx_json$Children[[wcore1]]$Children[[wcore2]]$Children[[wcore3]]
+        root.node.2.child.names <- sapply(root.node.2$Children, function(x) x$Name)  
+        wcore4 <- grep(as.character(root[4]), root.node.2.child.names)
+        if(length(wcore4) == 0 || length(wcore4) > 1)
+          stop("no root node label in position 4 found or root is not unique")
+        parent.node <- apsimx_json$Children[[wcore1]]$Children[[wcore2]]$Children[[wcore3]]$Children[[wcore4]]$Children        
+      }
+      if(length(root) == 5){
+        root.node.0.names <- sapply(apsimx_json$Children, function(x) x$Name)
+        wcore1 <- grep(as.character(root[1]), root.node.0.names)
+        if(length(wcore1) == 0 || length(wcore1) > 1)
+          stop("no root node label in position 1 found or root is not unique")
+        root.node.0 <- apsimx_json$Children[[wcore1]]
+        root.node.0.child.names <- sapply(root.node.0$Children, function(x) x$Name)
+        wcore2 <- grep(as.character(root[2]), root.node.0.child.names)
+        if(length(wcore2) == 0 || length(wcore2) > 1)
+          stop("no root node label in position 2 found or root is not unique")
+        root.node.1 <- apsimx_json$Children[[wcore1]]$Children[[wcore2]]
+        root.node.1.child.names <- sapply(root.node.1$Children, function(x) x$Name)  
+        wcore3 <- grep(as.character(root[3]), root.node.1.child.names)
+        if(length(wcore3) == 0 || length(wcore3) > 1)
+          stop("no root node label in position 3 found or root is not unique")
+        root.node.2 <- apsimx_json$Children[[wcore1]]$Children[[wcore2]]$Children[[wcore3]]
+        root.node.2.child.names <- sapply(root.node.2$Children, function(x) x$Name)  
+        wcore4 <- grep(as.character(root[4]), root.node.2.child.names)
+        if(length(wcore4) == 0 || length(wcore4) > 1)
+          stop("no root node label in position 4 found or root is not unique")
+        root.node.3 <- apsimx_json$Children[[wcore1]]$Children[[wcore2]]$Children[[wcore3]]$Children[[wcore4]]
+        root.node.3.child.names <- sapply(root.node.3$Children, function(x) x$Name)  
+        wcore5 <- grep(as.character(root[5]), root.node.3.child.names)
+        if(length(wcore5) == 0 || length(wcore5) > 1)
+          stop("no root node label in position 5 found or root is not unique")
+        parent.node <- apsimx_json$Children[[wcore1]]$Children[[wcore2]]$Children[[wcore3]]$Children[[wcore4]]$Children[[wcore5]]$Children        
+      }
     }
   }else{
-    parent.node <- apsimx_json$Children[[wcore]]$Children  
+    parent.node <- apsimx_json$Children[[wcore]]$Children    
   }
   
   ## Edit the 'Clock'
@@ -797,7 +874,7 @@ edit_apsimx <- function(file,
         }
       }
     }
-    ## Handling level 7, I don't think this works. Need to test.
+    
     if(upp.lngth == 7){
       n4 <- apsimx_json$Children[[wl3]]$Children[[wl4]]
       wl5 <- which(upp[5] == sapply(n4$Children, function(x) x$Name))

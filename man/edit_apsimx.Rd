@@ -75,6 +75,9 @@ is a list that has the same number of elements as the length of the vector \code
  This assumes that \sQuote{12} is the maximum number of lines present. Trying to remove lines in the middle will have 
  unexpected effects. It is possible to create additional lines, but only by using \sQuote{Date} first. This feature
  has not been tested much so use it carefully.
+ 
+ When node equals Other, the parm.path argument is needed. The function will try to \sQuote{guess} the 
+ \sQuote{root} that needs to be used for further editing. Currently, the \sQuote{root} length maximum is 5.
 }
 \examples{
 \donttest{
