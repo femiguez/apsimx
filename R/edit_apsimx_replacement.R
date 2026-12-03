@@ -15,7 +15,9 @@
 #' @param node.string passing of a string instead of the node hierarchy. It can either start with a dot or not.
 #' However, the \sQuote{best} form is not to start with a dot as it should be a more convenient form of passing
 #' the nodes and their childs and not a real \sQuote{jsonpath}.
-#' @param root \sQuote{root} node to explore (default = \dQuote{Models.Core.Replacements})
+#' @param root \sQuote{root} node to explore (default = \dQuote{list(Models.Core.Replacements, NA)}). This
+#' last name was used in older versions of APSIM. In newer versions this structure is a core folder, which
+#' can be found by position or name. If all else fails, it needs to be set manually.
 #' @param parm specific parameter to edit
 #' @param value new values for the parameter
 #' @param overwrite logical; if \code{TRUE} the old file is overwritten, a new file is written otherwise
@@ -131,13 +133,21 @@ edit_apsimx_replacement <- function(file = "",
     ### Here we try a different root
     root <- list('Models.Core.Folder', NA)
     frn <- grep(root[[1]], apsimx_json$Children, fixed = TRUE)  
+    
+    if(length(frn) != 1){
+      apsimx_json_names <- sapply(apsimx_json$Children, function(x) x$Name)
+      frn <- grep("Replacements", apsimx_json_names)
+      if(length(frn) == 1)
+        replacements.node <- apsimx_json$Children[[frn]]
+    }
+
     if(length(frn) == 0)
       stop("Could not find 'root' for replacements", call. = FALSE)
   }
   
   if(length(frn) > 1){
     if(is.na(root[[2]])){
-      cat("These positions matched ",root[[1]]," ",frn, "\n")
+      cat("These positions matched ", root[[1]]," ",frn, "\n")
       stop("Multiple root nodes found. Please provide a position")
     }else{
       replacements.node <- apsimx_json$Children[[frn[root[[2]]]]]

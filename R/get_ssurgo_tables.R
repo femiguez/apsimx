@@ -129,6 +129,8 @@ get_ssurgo_tables <- function(lonlat, shift = -1, aoi, verbose = FALSE, ...){
   ii <- as.integer(sf::st_intersects(pspg, states))
   cmpnt$state <- states[["NAME"]][[ii]]
   
+  ### Alternative Chorizon ###
+  ## chrz <- soilDB::get_chorizon_from_SDA(WHERE = paste("cokey", ))
   ### Chorizon ###
   chrzns <- fSDA@horizons
   names(chrzns) <- gsub("_", ".", names(chrzns), fixed = TRUE)

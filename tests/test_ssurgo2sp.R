@@ -80,11 +80,6 @@ if(run.test.ssurgo.workflow){
   
   stbls.sp <- get_ssurgo_soil_profile(lonlat = c(-82.97, 40.739), shift = 300)
   
-  
-}
-
-if(run.test.ssurgo.workflow){
-  
   xout <- cumsum(rep(10, 15))
   
   sp1 <- ssurgo2sp(mapunit = stbls$mapunit, 
@@ -93,4 +88,39 @@ if(run.test.ssurgo.workflow){
                    mapunit.shp = stbls$mapunit.shp,
                    xout = xout,
                    nlayers = 15)
+}
+
+#### Testing pedotransfer functions ----
+
+if(run.test.ssurgo.workflow){
+  
+  sp0 <- get_ssurgo_soil_profile(c(-93, 42), fix = TRUE)
+  
+  plot(sp0[[1]], property = "water")
+
+  sp1 <- get_ssurgo_soil_profile(c(-93, 42), fix = TRUE, 
+                                 xargs = list(force.pedotransfer.method = TRUE))
+
+  available_water_content(sp0[[1]])  
+  available_water_content(sp1[[1]])
+  
+  cmp <- compare_apsim_soil_profile(sp0[[1]], sp1[[1]], labels = c("ssurgo", "SR"))
+
+  plot(cmp, soil.var = c("BD"))  
+  plot(cmp, soil.var = c("DUL"))
+  plot(cmp, soil.var = c("LL15"))
+  plot(cmp, soil.var = c("SAT"))
+
+  sp2 <- get_ssurgo_soil_profile(c(-93, 42), fix = FALSE, 
+                                 xargs = list(pedotransfer.method = "Tian-Horton", 
+                                              force.pedotransfer.method = TRUE))
+
+  cmp <- compare_apsim_soil_profile(sp0[[1]], sp1[[1]], sp2[[1]],
+                                    labels = c("ssurgo", "SR", "TH"))
+
+  plot(cmp, soil.var = c("BD"))  
+  plot(cmp, soil.var = c("DUL"))
+  plot(cmp, soil.var = c("LL15"))
+  plot(cmp, soil.var = c("SAT"))
+  
 }

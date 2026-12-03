@@ -50,7 +50,9 @@ edit_apsimx_replacement(
 However, the \sQuote{best} form is not to start with a dot as it should be a more convenient form of passing
 the nodes and their childs and not a real \sQuote{jsonpath}.}
 
-\item{root}{\sQuote{root} node to explore (default = \dQuote{Models.Core.Replacements})}
+\item{root}{\sQuote{root} node to explore (default = \dQuote{list(Models.Core.Replacements, NA)}). This
+last name was used in older versions of APSIM. In newer versions this structure is a core folder, which
+can be found by position or name. If all else fails, it needs to be set manually.}
 
 \item{parm}{specific parameter to edit}
 

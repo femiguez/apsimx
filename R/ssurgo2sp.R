@@ -18,7 +18,8 @@
 #' @param method method used for interpolation (see \code{\link{approx}})
 #' @param nlayers number of soil layers to generate
 #' @param carbon.to.om conversion factor from carbon to organic matter (default is 1.724). This is known as the \sQuote{von Bemmelen factor}. 
-#' @param pedotransfer.method \sQuote{Saxton-Rawls}. Only option for now.
+#' @param pedotransfer.method \sQuote{Saxton-Rawls} or \sQuote{Tian-Horton}.
+#' @param force.pedotransfer.method whether to force the use of pedotransfer functions (default is FALSE).
 #' @param verbose whether to print details of the process
 #' @return a list with soil profile matrices with length equal to nsoil
 #' @details Download the data from \acronym{SSURGO} \cr
@@ -118,14 +119,19 @@
 #' 
 #' }
 
-ssurgo2sp <- function(mapunit = NULL, component = NULL, 
-                      chorizon = NULL, mapunit.shp = NULL,
-                      nmapunit = 1, nsoil = 1,
-                      xout = NULL, soil.bottom = 200,
+ssurgo2sp <- function(mapunit = NULL, 
+                      component = NULL, 
+                      chorizon = NULL, 
+                      mapunit.shp = NULL,
+                      nmapunit = 1, 
+                      nsoil = 1,
+                      xout = NULL, 
+                      soil.bottom = 200,
                       method = c("constant","linear"),
                       nlayers = 10,
                       carbon.to.om = 1.724,
-                      pedotransfer.method = c("Saxton-Rawls"),
+                      pedotransfer.method = c("Saxton-Rawls", "Tian-Horton"),
+                      force.pedotransfer.method = FALSE,
                       verbose = FALSE){
   
   if(!requireNamespace("sf", quietly = TRUE)){
@@ -148,6 +154,10 @@ ssurgo2sp <- function(mapunit = NULL, component = NULL,
   LL15.method <- "ssurgo"
   SAT.method <- "ssurgo"
   KS.method <- "ssurgo"
+  BD.method <- "ssurgo"
+  
+  pedotransfer.method <- match.arg(pedotransfer.method)
+  
   ## Select important variables from mapunit
   mapunit2 <- subset(mapunit, 
                      select = c("musym", "muname", "muacres", "farmlndcl", 
@@ -165,7 +175,6 @@ ssurgo2sp <- function(mapunit = NULL, component = NULL,
   }
 
   ## Process component
-  
   component2 <- subset(component, 
                        select = c("compname", "comppct.r",
                                   "slope.r", "drainagecl",
@@ -210,11 +219,12 @@ ssurgo2sp <- function(mapunit = NULL, component = NULL,
   if(nrow(chorizon2) < 1){
     stop("component horizon does not match component cokey")
   }
+
   chorizon3 <- subset(chorizon2, 
                       select = c("hzname", "hzdept.r", "hzdepb.r", 
                                  "hzthk.r", "sandtotal.r", "silttotal.r",
                                  "claytotal.r", "om.r", "partdensity", 
-                                 "ksat.r", "awc.r", 
+                                 "ksat.r", "awc.r", "dbthirdbar.r",
                                  "wthirdbar.r", "wfifteenbar.r",
                                  "wsatiated.r", "ph1to1h2o.r", "caco3.r",
                                  "cokey", "chkey"))
@@ -232,27 +242,57 @@ ssurgo2sp <- function(mapunit = NULL, component = NULL,
   }
   
   ## Use Saxton and Rawls to generate these based on texture
-  if(any(is.na(chorizon3$wthirdbar.r))){
-    if(verbose) message("'wthirdbar.r' is missing. Using 'SR' to estimate it.")
-    DUL.method <- "Saxton-Rawls"
-    chorizon3$DUL <- sr_dul(chorizon3$claytotal.r, chorizon3$sandtotal.r, chorizon3$om.r)
+  if(any(is.na(chorizon3$wthirdbar.r)) || force.pedotransfer.method){
+    if(verbose && isFALSE(force.pedotransfer.method)) 
+      message("'wthirdbar.r' is missing. Using 'Saxton-Rawls' to estimate it.")
+    if(pedotransfer.method == "Saxton-Rawls"){
+      DUL.method <- "Saxton-Rawls"
+      chorizon3$DUL <- sr_dul(chorizon3$claytotal.r, chorizon3$sandtotal.r, chorizon3$om.r)      
+    }
+    if(pedotransfer.method == "Tian-Horton"){
+      DUL.method <- "Tian-Horton"
+      oc.r <- chorizon3$om.r / carbon.to.om
+      chorizon3$DUL <- th_ptf(chorizon3$dbthirdbar.r, chorizon3$claytotal.r, 
+                              chorizon3$sandtotal.r, oc.r,
+                              ph = 330)
+    }
   }else{
     chorizon3$DUL <- chorizon3$wthirdbar.r * 1e-2 ## convert to fraction  
   }
   
-  if(any(is.na(chorizon3$wfifteenbar.r))){
-    if(verbose) message("'wfifteenbar.r' is missing. Using 'SR' to estimate it.")
-    LL15.method <- "Saxton-Rawls"
-    chorizon3$LL15 <- sr_ll(chorizon3$claytotal.r, chorizon3$sandtotal.r, chorizon3$om.r)
+  if(any(is.na(chorizon3$wfifteenbar.r)) || force.pedotransfer.method){
+    if(verbose && isFALSE(force.pedotransfer.method)) 
+      message("'wfifteenbar.r' is missing. Using 'Saxton-Rawls' to estimate it.")
+    if(pedotransfer.method == "Saxton-Rawls"){
+      LL15.method <- "Saxton-Rawls"
+      chorizon3$LL15 <- sr_ll(chorizon3$claytotal.r, chorizon3$sandtotal.r, chorizon3$om.r)
+    }
+    if(pedotransfer.method == "Tian-Horton"){
+      DUL.method <- "Tian-Horton"
+      oc.r <- chorizon3$om.r / carbon.to.om
+      chorizon3$LL15 <- th_ptf(chorizon3$dbthirdbar.r, chorizon3$claytotal.r, 
+                              chorizon3$sandtotal.r, oc.r,
+                              ph = 15000)
+    }
   }else{
     chorizon3$LL15 <- chorizon3$wfifteenbar.r * 1e-2 ## convert to fraction  
   }
   
-  if(any(is.na(chorizon3$wsatiated.r))){
-    if(verbose) message("'wsatiated.r' is missing. Using 'SR' to estimate it.")
-    SAT.method <- "Saxton-Rawls"
-    DUL_S <- sr_dul_s(chorizon3$claytotal.r, chorizon3$sandtotal.r, chorizon3$om.r)
-    chorizon3$SAT <- sr_sat(chorizon3$sandtotal.r, chorizon3$DUL, DUL_S)
+  if(any(is.na(chorizon3$wsatiated.r)) || force.pedotransfer.method){
+    if(verbose && isFALSE(force.pedotransfer.method)) 
+      message("'wsatiated.r' is missing. Using 'Saxton-Rawls' to estimate it.")
+    if(pedotransfer.method == "Saxton-Rawls"){
+      SAT.method <- "Saxton-Rawls"
+      DUL_S <- sr_dul_s(chorizon3$claytotal.r, chorizon3$sandtotal.r, chorizon3$om.r)
+      chorizon3$SAT <- sr_sat(chorizon3$sandtotal.r, chorizon3$DUL, DUL_S)
+    }
+    if(pedotransfer.method == "Tian-Horton"){
+      DUL.method <- "Tian-Horton"
+      oc.r <- chorizon3$om.r / carbon.to.om
+      chorizon3$SAT <- th_ptf(chorizon3$dbthirdbar.r, chorizon3$claytotal.r, 
+                              chorizon3$sandtotal.r, oc.r,
+                              ph = 0)
+    }
   }else{
     chorizon3$SAT <- chorizon3$wsatiated.r * 1e-2 ## convert to fraction  
   }
@@ -282,8 +322,11 @@ ssurgo2sp <- function(mapunit = NULL, component = NULL,
     chorizon3$CACO3 <- chorizon3$caco3.r
   }
   
-  ## From Saxton and Rawls
-  chorizon3$BD <- (1 - chorizon3$SAT) * ifelse(is.na(chorizon3$partdensity), 2.65, chorizon3$partdensity)
+  chorizon3$BD <- chorizon3$dbthirdbar.r
+  if(any(is.na(chorizon3$BD)) || (force.pedotransfer.method && pedotransfer.method == "Saxton-Rawls")){
+    BD.method <- "Saxton-Rawls"
+    chorizon3$BD <- (1 - chorizon3$SAT) * ifelse(is.na(chorizon3$partdensity), 2.65, chorizon3$partdensity)
+  }
   
   ## Convert to fraction
   chorizon3$AirDry <- chorizon3$LL15 * ifelse(chorizon3$hzdept.r == 0, 0.5, 1)
@@ -400,7 +443,8 @@ ssurgo2sp <- function(mapunit = NULL, component = NULL,
                                               "- DUL.method =", DUL.method,
                                               "- LL15.method =", LL15.method,
                                               "- SAT.method =", SAT.method,
-                                              "- KS.method =", KS.method)
+                                              "- KS.method =", KS.method,
+                                              "- BD.method =", BD.method)
     names(soil.d) <- vars
     ## Store in list
     soil.list[[sz]] <- soil.d
@@ -436,4 +480,136 @@ approx_soil_variable <- function(x, xout = NULL, soil.bottom = 200,
   
   ansd <- data.frame(x = ans$x, y = ans$y)
   return(ansd)
+}
+
+#' Tian et al. pedotransfer functions. Title: New pedotransfer functions for soil water retention curves that better
+#' account for bulk density effects. https://doi.org/10.1016/j.still.2020.104812
+#'
+#' @name th_ptf
+#' @param bd bulk density in (g/cm3) it should be between 0.5 and 2.65
+#' @param clay soil clay content (percent)
+#' @param sand soil sand content (percent)
+#' @param oc organic carbon (percent)
+#' @param ph pressure head. Default values are 0, 330 and 15000 hectopascal
+#' @returns a matrix of water content for the pressure head values and inputs
+#' @export
+#' @examples
+#' ans <- th_ptf(1.4, 20, 20, 1)
+th_ptf <- function(bd, clay, sand, oc, eq = c("oc", "bd"), ph = c(0, 330, 15000)){
+  
+  eq <- match.arg(eq)
+  
+  #check data and send error messages if needed
+  if(anyNA(bd) || any (bd < 0.5 | bd > 2.65)) {
+    stop ("Bulk density is missing or outside the range of reasonable values") 
+  }
+  
+  if(eq == "oc"){
+    if(anyNA(oc) || any (oc < 0 | oc > 100)) {
+      stop ("Organic carbon is missing or outside the range of reasonable values") 
+    }
+    oc.length <- length(oc)
+    bd.length <- length(bd)
+    clay.length <- length(clay)
+    sand.length <- length(sand)
+    
+    if(!all.equal(bd.length, clay.length, sand.length, oc.length))
+      stop("Inputs should be of equal length")
+  }else{
+    bd.length <- length(bd)
+    clay.length <- length(clay)
+    sand.length <- length(sand)
+    
+    if(!all.equal(bd.length, clay.length, sand.length))
+      stop("Inputs should be of equal length")
+  }
+  
+  if(eq == "oc"){
+    #calculate water parameters from soil data
+    theta_s <- th_theta_s(clay, bd)
+    theta_r <- th_theta_r(clay, bd)
+    alpha   <- th_alpha(clay, bd, sand, oc)
+    n       <- th_n(clay, bd, sand, oc)
+  }else{
+    theta_s <- th_theta_s_bd(clay, bd)
+    theta_r <- th_theta_r_bd(clay, bd)
+    alpha   <- th_alpha_bd(clay, bd, sand)
+    n       <- th_n_bd(clay, bd, sand)
+  }
+  
+  m <- 1 - (1/n)
+  
+  ans <- matrix(nrow = length(bd), ncol = length(ph))
+  
+  ### https://en.wikipedia.org/wiki/Water_retention_curve
+  for(i in seq_len(bd.length)){
+    ans[i, ] <- theta_r[i] + ((theta_s[i] - theta_r[i]) / (1 + (alpha[i] * (ph))^n[i])^m[i])
+  }
+  
+  colnames(ans) <- paste("ph", ph, sep = "_")
+  return(ans)
+  
+}
+
+th_theta_s <- function(clay, bd, a = 0.8945, b = 0.0005, c = -0.3334){
+  ans <- a + b * clay + c * bd
+  ans
+}
+
+th_theta_s_bd <- function(clay, bd, a = 0.8916, b = 0.0005, c = -0.3311){
+  ans <- a + b * clay + c * bd
+  ans
+}
+
+th_theta_r <- function(clay, bd, a = 0.0115, b = 0.7489){
+  ans <- a * bd * clay^b
+  ans
+}
+
+th_theta_r_bd <- function(clay, bd, a = 0.0112, b = 0.7550){
+  ans <- a * bd * clay^b
+  ans
+}
+
+th_alpha <- function(clay, bd, sand, oc, 
+                     a = 0.0012,
+                     b = 0.0001,
+                     c = 0.0089,
+                     d = 0.0101,
+                     e = -2.5325){
+  ans <- (a * sand + b * clay + c * oc + d) * bd^e
+  ans
+}
+
+th_alpha_bd <- function(clay, bd, sand, 
+                        a = 0.0014,
+                        b = 0.0001,
+                        d = 0.0159,
+                        e = -2.8834){
+  ans <- (a * sand + b * clay + d) * bd^e
+  ans
+}
+
+th_n <- function(clay, bd, sand, oc,
+                 a = -0.0034,
+                 b = -0.0186,
+                 c = -0.0351,
+                 d = 1.1477,
+                 e = 0.0068,
+                 f = 0.0217,
+                 g = 0.0047,
+                 h = 0.0080){
+  ans <- ((a * sand + b * clay + c * oc + d) * bd) + (e * sand + f * clay + g * oc + h)
+  ans
+}
+
+th_n_bd <- function(clay, bd, sand,
+                    a = -0.0046,
+                    b = -0.0212,
+                    d = 1.3398,
+                    e = 0.0079,
+                    f = 0.0250,
+                    h = -0.2617){
+  ans <- ((a * sand + b * clay + d) * bd) + (e * sand + f * clay + h)
+  ans
 }

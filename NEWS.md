@@ -2,6 +2,10 @@
 
 ## apsimx 2.8.2XX - 2026-11-20
 
+- get_ssurgo_soil_profile now retreives hydrological properties 
+from SSURGO instead of using pedotransfer functions by default.
+ssurgo2sp has Tien-Horton as another option for pedotransfer functions
+
 - edit_apsimx with node = "Other" can now work with a longer
 root (length of 5)
 

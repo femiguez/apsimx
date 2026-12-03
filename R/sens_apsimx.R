@@ -735,6 +735,7 @@ print.sens_apsim <- function(x, ..., variables = FALSE, summary = FALSE){
 #' @param by perform aggregation by a variable in the simulation grid 
 #' @param FUN scalar function as used in \code{\link{aggregate}}
 #' @param ... additional arguments passed to other functions
+#' @param select select specific columns as in \code{\link{subset}}
 #' @returns an object of class \sQuote{sens_apsim}, but aggregated by some scalar function.
 #' If argument \sQuote{by} is present, a new \sQuote{grid} will be created
 #' @export
@@ -742,7 +743,7 @@ print.sens_apsim <- function(x, ..., variables = FALSE, summary = FALSE){
 #' ## An example for this function would require running
 #' ## function sens_apsimx first with summary = "none" 
 #' ## and then applying it. After that, use summary. 
-aggregate.sens_apsim <- function(x, by, FUN, ...){
+aggregate.sens_apsim <- function(x, by, FUN, ..., select){
   
   if(attr(x$grid.sims, "summary") != "none")
     stop("aggregate should be applied to an object which has not been summarized", call. = FALSE)
@@ -759,7 +760,16 @@ aggregate.sens_apsim <- function(x, by, FUN, ...){
       }
     }
   }
+  
+  ### Fix names
+  names(x$grid.sims) <- make.names(names(x$grid.sims), unique = TRUE)
 
+  if(!missing(select)){
+    resp.sel <- grep(select, names(x$grid.sims), value = TRUE)
+    col.sel <- c(names(x$grid), resp.sel)
+    x$grid.sims <- subset(x$grid.sims, select = col.sel)  
+  }
+  
   if(missing(by)){
     wnv <- sapply(x$grid.sims, is.numeric)
     wnvn <- names(x$grid.sims)[wnv]

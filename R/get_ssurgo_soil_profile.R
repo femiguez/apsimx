@@ -145,9 +145,24 @@ get_ssurgo_soil_profile <- function(lonlat, shift = -1,
   ### Things missing from horizons: hzthk.r, partdensity, wsatiated.r, wfifteenbar.r, wtenthbar.r, wthirdbar.r,
   if(sum(grepl("partdensity", names(chrzns))) == 0) chrzns$partdensity <- NA
   if(sum(grepl("hzthk", names(chrzns))) == 0) chrzns$hzthk.r <- NA
-  if(sum(grepl("wsatiated", names(chrzns))) == 0) chrzns$wsatiated.r <- NA
-  if(sum(grepl("wfifteenbar", names(chrzns))) == 0) chrzns$wfifteenbar.r <- NA
-  if(sum(grepl("wthirdbar", names(chrzns))) == 0) chrzns$wthirdbar.r <- NA
+  ## if(sum(grepl("wsatiated", names(chrzns))) == 0) chrzns$wsatiated.r <- NA
+  ## if(sum(grepl("wfifteenbar", names(chrzns))) == 0) chrzns$wfifteenbar.r <- NA
+  
+  if(sum(grepl("wthirdbar", names(chrzns))) == 0){
+    cokeys <- paste0("('", paste(unique(chrzns$cokey), collapse = "','"), "')")
+    qq <- paste("SELECT cokey, chkey, wsatiated_r, wthirdbar_r, wfifteenbar_r FROM chorizon WHERE cokey IN", 
+                cokeys, "ORDER BY cokey, chkey DESC")
+    if(verbose == FALSE){
+      water.query <- suppressWarnings(suppressMessages(soilDB::SDA_query(qq))) 
+    }else{
+      water.query <- soilDB::SDA_query(qq)      
+    }
+    water.query$index <- with(water.query, paste(cokey, chkey, sep = "_"))
+    chrzns$index <- with(chrzns, paste(cokey, chkey, sep = "_"))
+    chrzns <- merge(chrzns, water.query)
+    names(chrzns) <- gsub("_", ".", names(chrzns), fixed = TRUE)
+    chrzns$index <- NULL
+  } 
   
   if(shift <= 0){
     spg.sf <- sf::st_as_sf(spg)
@@ -158,10 +173,31 @@ get_ssurgo_soil_profile <- function(lonlat, shift = -1,
     mapunit.shp <- sf::st_as_sf(res)
   }
 
-  sp0 <- ssurgo2sp(mapunit = mapunit, component = cmpnt,
-                   chorizon = chrzns, mapunit.shp = mapunit.shp,
-                   nmapunit = nmapunit, nsoil = nsoil, xout = xout,
-                   soil.bottom = soil.bottom, method = method, nlayers = nlayers,
+  pedotransfer.method <- "Saxton-Rawls"
+  force.pedotransfer.method <- FALSE
+  carbon.to.om <- 1.724
+  crops <- c("Maize", "Soybean", "Wheat")
+
+  if(!is.null(xargs)){
+    if(!is.null(xargs$crops)) crops <- xargs$crops
+    if(!is.null(xargs$carbon.to.om)) carbon.to.om <- xargs$carbon.to.om
+    if(!is.null(xargs$pedotransfer.method)) pedotransfer.method <- xargs$pedotransfer.method
+    if(!is.null(xargs$force.pedotransfer.method)) force.pedotransfer.method <- xargs$force.pedotransfer.method
+  }
+  
+  sp0 <- ssurgo2sp(mapunit = mapunit, 
+                   component = cmpnt,
+                   chorizon = chrzns, 
+                   mapunit.shp = mapunit.shp,
+                   nmapunit = nmapunit, 
+                   nsoil = nsoil, 
+                   xout = xout,
+                   soil.bottom = soil.bottom, 
+                   method = method, 
+                   nlayers = nlayers,
+                   carbon.to.om = carbon.to.om,
+                   pedotransfer.method = pedotransfer.method,
+                   force.pedotransfer.method = force.pedotransfer.method,
                    verbose = verbose)
   
   ans <- vector("list", length(sp0))
@@ -175,14 +211,6 @@ get_ssurgo_soil_profile <- function(lonlat, shift = -1,
       icheck <- check
       check <- FALSE
     } 
-    
-    if(!is.null(xargs)){
-      if(!is.null(xargs$crops)){
-        crops <- xargs$crops
-      }
-    }else{
-      crops <- c("Maize", "Soybean", "Wheat")
-    }
     
     asp <- apsimx_soil_profile(nlayers = nlayers,
                                Thickness = sp0[[i]]$Thickness * 10,
@@ -213,3 +241,5 @@ get_ssurgo_soil_profile <- function(lonlat, shift = -1,
   
   return(ans)
 }
+
+

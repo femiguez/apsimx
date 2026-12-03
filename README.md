@@ -83,6 +83,22 @@ or other languages
 
 If you have any questions contact Fernando E. Miguez (femiguez *at* iastate.edu)
 
+
+XX. Irina Heiß, Ann-Sophie Katte, Sandra Koop, Iris Vogeler,
+Transparent and reproducible crop model calibration using exclusively public data: 
+Improving phenology and yield predictions in APSIMx,
+Environmental Modelling & Software, Volume 202, 2026, 
+https://doi.org/10.1016/j.envsoft.2026.106968.
+
+XX. Xiaoxing Zhen, Walid Sadok, Increasing transpiration sensitivity to rising vapour pressure 
+deficit raises US spring wheat yields under current and future climates: a two-model 
+simulation study, in silico Plants, Volume 8, Issue 1, 2026,
+https://doi.org/10.1093/insilicoplants/diag013
+
+XX. Anna Hampf, Chiara Sophia Weituschat, Lisa Murken, Laingo Irintsoa Rasolofo, Christoph Gornott,
+Climate change impacts on crop yields across Madagascar and household-informed adaptation strategies,
+Agricultural Systems, Volume 238, 2026, https://doi.org/10.1016/j.agsy.2026.104834
+
 Some papers that cite this package (updated Jan 15 2026):
 
 41\. Zhang, Y.; Ai, P.; Ma, Y.; Fu, Q.; Ma, X. Global Sensitivity 

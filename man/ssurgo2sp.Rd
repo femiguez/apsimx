@@ -16,7 +16,8 @@ ssurgo2sp(
   method = c("constant", "linear"),
   nlayers = 10,
   carbon.to.om = 1.724,
-  pedotransfer.method = c("Saxton-Rawls"),
+  pedotransfer.method = c("Saxton-Rawls", "Tian-Horton"),
+  force.pedotransfer.method = FALSE,
   verbose = FALSE
 )
 }
@@ -43,7 +44,9 @@ ssurgo2sp(
 
 \item{carbon.to.om}{conversion factor from carbon to organic matter (default is 1.724). This is known as the \sQuote{von Bemmelen factor}.}
 
-\item{pedotransfer.method}{\sQuote{Saxton-Rawls}. Only option for now.}
+\item{pedotransfer.method}{\sQuote{Saxton-Rawls} or \sQuote{Tian-Horton}.}
+
+\item{force.pedotransfer.method}{whether to force the use of pedotransfer functions (default is FALSE).}
 
 \item{verbose}{whether to print details of the process}
 }
