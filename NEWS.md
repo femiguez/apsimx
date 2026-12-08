@@ -1,10 +1,13 @@
 **NEWS**
 
-## apsimx 2.8.2XX - 2026-11-20
+## apsimx 2.8.2XX - 2026-12-08
 
-- get_ssurgo_soil_profile now retreives hydrological properties 
+- summary.met now allows for summarizing the data by month instead of 
+by year. Some plots using this option have been implemented in plot.met
+
+- get_ssurgo_soil_profile now retrieves hydrological properties 
 from SSURGO instead of using pedotransfer functions by default.
-ssurgo2sp has Tien-Horton as another option for pedotransfer functions
+ssurgo2sp has Tian-Horton as another option for pedotransfer functions
 
 - edit_apsimx with node = "Other" can now work with a longer
 root (length of 5)

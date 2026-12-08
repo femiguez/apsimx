@@ -78,7 +78,9 @@ if(run.test.ssurgo.workflow){
   sp0 <- ssurgo2sp(mapunit = stbls$mapunit, component = stbls$component,
                    chorizon = stbls$chorizon, mapunit.shp = stbls$mapunit.shp)
   
-  stbls.sp <- get_ssurgo_soil_profile(lonlat = c(-82.97, 40.739), shift = 300)
+  stbls.sp <- get_ssurgo_soil_profile(lonlat = c(-82.97, 40.739),
+                                      nsoil = NA,
+                                      shift = 300)
   
   xout <- cumsum(rep(10, 15))
   
@@ -88,6 +90,17 @@ if(run.test.ssurgo.workflow){
                    mapunit.shp = stbls$mapunit.shp,
                    xout = xout,
                    nlayers = 15)
+  
+  # length(stbls.sp)
+  # sapply(stbls.sp, \(x) x$metadata$SoilType)
+  # 
+  # cmp <- compare_apsim_soil_profile(stbls.sp[[1]], stbls.sp[[2]], stbls.sp[[3]],
+  #                                   labels = c("Pewamo", "Condit", "Bennington"))
+  # 
+  # plot(cmp, soil.var = "DUL")
+  # plot(cmp, soil.var = "LL")
+  # plot(cmp, soil.var = "SAT")
+
 }
 
 #### Testing pedotransfer functions ----

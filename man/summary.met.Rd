@@ -77,6 +77,11 @@ For the Northern hemisphere calendar days are used (1-365).
 For the Southern hemisphere the year is split in two halfs, but the second half of
 the year is used as the first part of the growing season.
 If frost is not found a zero is returned.
+
+The term \sQuote{anomly} is used here to mean deviations from the average. Another
+term I could have used is \sQuote{normal} to compute climate normals, but these are
+not necessarily from an standard period as the met file could be anything. I might
+change this term in the future.
 }
 \examples{
 
@@ -84,5 +89,7 @@ extd.dir <- system.file("extdata", package = "apsimx")
 ames <- read_apsim_met("Ames.met", src.dir = extd.dir)
 
 summary(ames, years = 2014:2016)
+
+summary(ames, by = "month", years = 2014:2016)
 
 }

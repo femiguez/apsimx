@@ -380,6 +380,11 @@ plot.met_mrg <- function(x, ..., plot.type = c("vs", "diff", "ts", "density"),
 #' For the Southern hemisphere the year is split in two halfs, but the second half of
 #' the year is used as the first part of the growing season.
 #' If frost is not found a zero is returned.
+#' 
+#' The term \sQuote{anomly} is used here to mean deviations from the average. Another
+#' term I could have used is \sQuote{normal} to compute climate normals, but these are
+#' not necessarily from an standard period as the met file could be anything. I might
+#' change this term in the future. 
 #'
 #' @title Summary for an APSIM met file
 #' @name summary.met
@@ -419,14 +424,18 @@ plot.met_mrg <- function(x, ..., plot.type = c("vs", "diff", "ts", "density"),
 #' 
 #' summary(ames, years = 2014:2016)
 #' 
+#' summary(ames, by = "month", years = 2014:2016)
+#' 
 summary.met <- function(object, ..., years, months, days, julian.days,
                         by = c("year", "month"),
                         compute.frost = FALSE,
                         frost.temperature = 0, 
                         anomaly, 
                         anomaly.units = c("percent", "standard.deviation", "absolute"),
-                        check = FALSE, verbose = FALSE, 
-                        na.rm = FALSE, digits = 2){
+                        check = FALSE, 
+                        verbose = FALSE, 
+                        na.rm = FALSE, 
+                        digits = 2){
 
   if(check) check_apsim_met(object)
   
@@ -448,6 +457,9 @@ summary.met <- function(object, ..., years, months, days, julian.days,
       stop("Largest value in 'years' is not within the range of years in the 'met' object", call. = FALSE)
     x <- x[x$year %in% years,]
   } 
+  
+  if(!missing(months) && by == "month")
+    stop("This option is not available yet", call. = TRUE)
   
   if(!missing(months)){
     if(length(months) == 1) months <- as.integer(months)
@@ -511,7 +523,7 @@ summary.met <- function(object, ..., years, months, days, julian.days,
   ## HeatStress_TT adds [19:20]
   ## Total is 20
   ## If I add compute frost and Classic_TT
-  ans <- matrix(nrow = nrws, ncol = 20)  
+  ans <- matrix(nrow = nrws, ncol = 21)  
 
   if(by == "year"){
     ans[,1] <- sort(unique(x$year))
@@ -567,26 +579,29 @@ summary.met <- function(object, ..., years, months, days, julian.days,
   ## Total precipitation
   if(all(is.na(x$rain))){
     ans[,10] <- NA
+    ans[,11] <- NA
   }else{
     if(by == "year"){
-      ans[,10] <- round(stats::aggregate(rain ~ year, data = x, FUN = sum, na.rm = na.rm)$rain, digits) 
+      ans[,10] <- round(stats::aggregate(rain ~ year, data = x, FUN = sum, na.rm = na.rm)$rain, digits)
+      ans[,11] <- round(stats::aggregate(rain ~ year, data = x, FUN = mean, na.rm = na.rm)$rain, digits) 
     }
     if(by == "month"){
       ans[,10] <- round(stats::aggregate(rain ~ month, data = x, FUN = sum, na.rm = na.rm)$rain, digits) 
+      ans[,11] <- round(stats::aggregate(rain ~ month, data = x, FUN = mean, na.rm = na.rm)$rain, digits) 
     }
   }
   ## Total and mean radiation
   if(all(is.na(x$radn))){
-    ans[,11] <- NA
     ans[,12] <- NA
+    ans[,13] <- NA
   }else{
     if(by == "year"){
-      ans[,11] <- round(stats::aggregate(radn ~ year, data = x, FUN = sum, na.rm = na.rm)$radn, digits)
-      ans[,12] <- round(stats::aggregate(radn ~ year, data = x, FUN = mean, na.rm = na.rm)$radn, digits)
+      ans[,12] <- round(stats::aggregate(radn ~ year, data = x, FUN = sum, na.rm = na.rm)$radn, digits)
+      ans[,13] <- round(stats::aggregate(radn ~ year, data = x, FUN = mean, na.rm = na.rm)$radn, digits)
     }
     if(by == "month"){
-      ans[,11] <- round(stats::aggregate(radn ~ month, data = x, FUN = sum, na.rm = na.rm)$radn, digits)
-      ans[,12] <- round(stats::aggregate(radn ~ month, data = x, FUN = mean, na.rm = na.rm)$radn, digits)
+      ans[,12] <- round(stats::aggregate(radn ~ month, data = x, FUN = sum, na.rm = na.rm)$radn, digits)
+      ans[,13] <- round(stats::aggregate(radn ~ month, data = x, FUN = mean, na.rm = na.rm)$radn, digits)
     }
   }
   
@@ -598,8 +613,8 @@ summary.met <- function(object, ..., years, months, days, julian.days,
     lat0 <- strsplit(attr(x, "latitude"), "=")[[1]][2]
     lat <- as.numeric(strsplit(lat0, "(", fixed = TRUE)[[1]][1])
 
-    ans[,13] <- rep(0, length(unique(x$year)))
     ans[,14] <- rep(0, length(unique(x$year)))
+    ans[,15] <- rep(0, length(unique(x$year)))
     ## This should work regardless of the subset, but I haven't tested
     if(lat >= 0){
       ## Northern hemisphere
@@ -617,7 +632,7 @@ summary.met <- function(object, ..., years, months, days, julian.days,
         zero.days <- data.frame(year = sort(unique(x$year)), day = 0)
         mrg1 <- merge(zero.days, last.spring.frost, all.x = TRUE, by = "year")
         mrg1[is.na(mrg1$day.y), "day.y"] <- 0
-        ans[,13] <- mrg1[["day.y"]]
+        ans[,14] <- mrg1[["day.y"]]
       }
       ## First frost in the fall
       x.last <- x[x$day > half.point, ]
@@ -631,7 +646,7 @@ summary.met <- function(object, ..., years, months, days, julian.days,
         zero.days <- data.frame(year = sort(unique(x$year)), day = 0)
         mrg2 <- merge(zero.days, first.fall.frost, all.x = TRUE, by = "year")
         mrg2[is.na(mrg2$day.y), "day.y"] <- 0
-        ans[,14] <- mrg2[["day.y"]]
+        ans[,15] <- mrg2[["day.y"]]
       }
       ## Frost days
       tmp0 <- x[x$mint < 0,]
@@ -640,50 +655,50 @@ summary.met <- function(object, ..., years, months, days, julian.days,
         zero.days <- data.frame(year = sort(unique(x$year)), day = 0)
         mrg3 <- merge(zero.days, all.frost.days, all.x = TRUE, by = "year")
         mrg3[is.na(mrg3$day.y), "day.y"] <- 0
-        ans[,16] <- mrg3[["day.y"]]        
+        ans[,17] <- mrg3[["day.y"]]        
       }else{
-        ans[,16] <- rep(0, length(unique(x$years)))
+        ans[,17] <- rep(0, length(unique(x$years)))
       }
       ## Frost-free period
-      if(sum(ans[,13]) == 0 && sum(ans[,14]) == 0){
-        ans[,15] <- stats::aggregate(day ~ year, data = x, FUN = length)$day 
+      if(sum(ans[,14]) == 0 && sum(ans[,14]) == 0){
+        ans[,16] <- stats::aggregate(day ~ year, data = x, FUN = length)$day 
       }else{
-        if(all(ans[,13] > 0) && all(ans[,14] > 0)){
-          ans[,15] <- ans[,14] - ans[,13]
+        if(all(ans[,14] > 0) && all(ans[,14] > 0)){
+          ans[,16] <- ans[,14] - ans[,13]
         }else{
           ## Need to compute this by year
           yrs <- sort(unique(x$year))
           for(j in seq_along(yrs)){
             ## If first half has a zero
-            if(ans[j, 13] == 0 && ans[j, 14] != 0){
+            if(ans[j, 14] == 0 && ans[j, 14] != 0){
               tmp <- x.fall.frosts[x.fall.frosts$year == yrs[j],]
               if(nrow(tmp) == 0){
-                ans[j, 15] <- length.days.by.year[j]
+                ans[j, 16] <- length.days.by.year[j]
               }else{
                 last.fall.frost <- max(tmp$day)
                 fall.frost.days <- last.fall.frost - ans[j, 14]
-                ans[j, 15] <-  fall.frost.days                
+                ans[j, 16] <-  fall.frost.days                
               }
             }
             ## If second half has a zero
-            if(ans[j, 14] == 0 && ans[j, 13] != 0){
+            if(ans[j, 15] == 0 && ans[j, 13] != 0){
               tmp <- x.spring.frosts[x.spring.frosts$year == yrs[j],]
               ##print(tmp)
               if(nrow(tmp) == 0){
-                ans[j, 15] <- length.days.by.year[j]
+                ans[j, 16] <- length.days.by.year[j]
               }else{
                 first.spring.frost <- min(tmp$day)
                 spring.frost.days <- ans[j, 13] - first.spring.frost
-                ans[j, 15] <- spring.frost.days               
+                ans[j, 16] <- spring.frost.days               
               }
             }
             ## Both are zero
-            if(ans[j, 14] == 0 && ans[j, 13] == 0){
-              ans[j, 15] <- length.days.by.year[j]
+            if(ans[j, 15] == 0 && ans[j, 13] == 0){
+              ans[j, 16] <- length.days.by.year[j]
             }
             ## Both are not zero
-            if(ans[j, 14] != 0 && ans[j, 13] != 0){
-              ans[j, 15] <- ans[j,14] - ans[j,13]
+            if(ans[j, 15] != 0 && ans[j, 13] != 0){
+              ans[j, 16] <- ans[j,14] - ans[j,13]
             }
           }
         } 
@@ -706,7 +721,7 @@ summary.met <- function(object, ..., years, months, days, julian.days,
         zero.days <- data.frame(year = sort(unique(x$year)), day = 0)
         mrg1 <- merge(zero.days, last.spring.frost, all.x = TRUE, by = "year")
         mrg1[is.na(mrg1$day.y), "day.y"] <- 0
-        ans[,13] <- mrg1[["day.y"]]
+        ans[,14] <- mrg1[["day.y"]]
       }
       ## First frost in the fall
       x.last <- x[x$day < half.point, ]
@@ -720,7 +735,7 @@ summary.met <- function(object, ..., years, months, days, julian.days,
         zero.days <- data.frame(year = sort(unique(x$year)), day = 0)
         mrg2 <- merge(zero.days, first.fall.frost, all.x = TRUE, by = "year")
         mrg2[is.na(mrg2$day.y), "day.y"] <- 0
-        ans[,14] <- mrg2[["day.y"]]
+        ans[,15] <- mrg2[["day.y"]]
       }
       ## Frost days
       tmp0 <- x[x$mint < 0,]
@@ -729,51 +744,51 @@ summary.met <- function(object, ..., years, months, days, julian.days,
         zero.days <- data.frame(year = sort(unique(x$year)), day = 0)
         mrg3 <- merge(zero.days, all.frost.days, all.x = TRUE, by = "year")
         mrg3[is.na(mrg3$day.y), "day.y"] <- 0
-        ans[,16] <- mrg3[["day.y"]]        
+        ans[,17] <- mrg3[["day.y"]]        
       }else{
-        ans[,16] <- rep(0, length(unique(x$year)))
+        ans[,17] <- rep(0, length(unique(x$year)))
       }
       ## Frost-free period
-      if(sum(ans[,13]) == 0 && sum(ans[,14]) == 0){
-        ans[,15] <- stats::aggregate(day ~ year, data = x, FUN = length)$day 
+      if(sum(ans[,14]) == 0 && sum(ans[,14]) == 0){
+        ans[,16] <- stats::aggregate(day ~ year, data = x, FUN = length)$day 
       }else{
-        if(all(ans[,13] > 0) && all(ans[,14] > 0)){
+        if(all(ans[,14] > 0) && all(ans[,14] > 0)){
           ##last.day <- ifelse(is_leap_year(sort(unique(x$year))), 366, 365)
-          ans[,15] <- (length.days.by.year - ans[,13]) + ans[,14]
+          ans[,16] <- (length.days.by.year - ans[,13]) + ans[,14]
         }else{
           ## Need to compute this by year
           yrs <- sort(unique(x$year))
           for(j in seq_along(yrs)){
             ## If first half has a zero
-            if(ans[j, 13] == 0 && ans[j, 14] != 0){
+            if(ans[j, 14] == 0 && ans[j, 14] != 0){
               tmp <- x.fall.frosts[x.fall.frosts$year == yrs[j],]
               if(nrow(tmp) == 0){
-                ans[j, 15] <- length.days.by.year[j]
+                ans[j, 16] <- length.days.by.year[j]
               }else{
                 last.fall.frost <- max(tmp$day)
                 fall.frost.days <- ans[j, 14] - last.fall.frost
-                ans[j, 15] <-  fall.frost.days                
+                ans[j, 16] <-  fall.frost.days                
               }
             }
             ## If second half has a zero
-            if(ans[j, 14] == 0 && ans[j, 13] != 0){
+            if(ans[j, 15] == 0 && ans[j, 13] != 0){
               tmp <- x.spring.frosts[x.spring.frosts$year == yrs[j],]
               ##print(tmp)
               if(nrow(tmp) == 0){
-                ans[j, 15] <- length.days.by.year[j]
+                ans[j, 16] <- length.days.by.year[j]
               }else{
                 first.spring.frost <- min(tmp$day)
                 spring.frost.days <- ans[j, 13] - first.spring.frost
-                ans[j, 15] <- length.days.by.year[j] - spring.frost.days               
+                ans[j, 16] <- length.days.by.year[j] - spring.frost.days               
               }
             }
             ## Both are zero
-            if(ans[j, 14] == 0 && ans[j, 13] == 0){
-              ans[j, 15] <- length.days.by.year[j]
+            if(ans[j, 15] == 0 && ans[j, 13] == 0){
+              ans[j, 16] <- length.days.by.year[j]
             }
             ## Both are not zero
-            if(ans[j, 14] != 0 && ans[j, 13] != 0){
-              ans[j, 15] <- (length.days.by.year[j] - ans[j,13]) + ans[j,14]
+            if(ans[j, 15] != 0 && ans[j, 13] != 0){
+              ans[j, 16] <- (length.days.by.year[j] - ans[j,13]) + ans[j,14]
             }
           }
         } 
@@ -783,32 +798,32 @@ summary.met <- function(object, ..., years, months, days, julian.days,
   
   if("Classic_TT" %in% names(x)){
     if(all(is.na(x$Classic_TT))){
-      ans[,17] <- NA
       ans[,18] <- NA
+      ans[,19] <- NA
     }else{
       if(by == "year"){
-        ans[,17] <- round(stats::aggregate(Classic_TT ~ year, data = x, FUN = max, na.rm = na.rm)$Classic_TT, digits)
-        ans[,18] <- round(stats::aggregate(Classic_TT ~ year, data = x, FUN = mean, na.rm = na.rm)$Classic_TT, digits)
+        ans[,18] <- round(stats::aggregate(Classic_TT ~ year, data = x, FUN = max, na.rm = na.rm)$Classic_TT, digits)
+        ans[,19] <- round(stats::aggregate(Classic_TT ~ year, data = x, FUN = mean, na.rm = na.rm)$Classic_TT, digits)
       }
       if(by == "month"){
-        ans[,17] <- round(stats::aggregate(Classic_TT ~ month, data = x, FUN = max, na.rm = na.rm)$Classic_TT, digits)
-        ans[,18] <- round(stats::aggregate(Classic_TT ~ month, data = x, FUN = mean, na.rm = na.rm)$Classic_TT, digits)
+        ans[,18] <- round(stats::aggregate(Classic_TT ~ month, data = x, FUN = max, na.rm = na.rm)$Classic_TT, digits)
+        ans[,19] <- round(stats::aggregate(Classic_TT ~ month, data = x, FUN = mean, na.rm = na.rm)$Classic_TT, digits)
       }
     }
   }
 
   if("HeatStress_TT" %in% names(x)){
     if(all(is.na(x$HeatStress_TT))){
-        ans[,19] <- NA
         ans[,20] <- NA
+        ans[,21] <- NA
     }else{
       if(by == "year"){
-        ans[,19] <- round(stats::aggregate(HeatStress_TT ~ year, data = x, FUN = max, na.rm = na.rm)$HeatStress_TT, digits)
-        ans[,20] <- round(stats::aggregate(HeatStress_TT ~ year, data = x, FUN = mean, na.rm = na.rm)$HeatStress_TT, digits)
+        ans[,20] <- round(stats::aggregate(HeatStress_TT ~ year, data = x, FUN = max, na.rm = na.rm)$HeatStress_TT, digits)
+        ans[,21] <- round(stats::aggregate(HeatStress_TT ~ year, data = x, FUN = mean, na.rm = na.rm)$HeatStress_TT, digits)
       }
       if(by == "month"){
-        ans[,19] <- round(stats::aggregate(HeatStress_TT ~ month, data = x, FUN = max, na.rm = na.rm)$HeatStress_TT, digits)
-        ans[,20] <- round(stats::aggregate(HeatStress_TT ~ month, data = x, FUN = mean, na.rm = na.rm)$HeatStress_TT, digits)
+        ans[,20] <- round(stats::aggregate(HeatStress_TT ~ month, data = x, FUN = max, na.rm = na.rm)$HeatStress_TT, digits)
+        ans[,21] <- round(stats::aggregate(HeatStress_TT ~ month, data = x, FUN = mean, na.rm = na.rm)$HeatStress_TT, digits)
       }
     }
   }
@@ -817,24 +832,25 @@ summary.met <- function(object, ..., years, months, days, julian.days,
                      "high_maxt", "high_mint", ## 4 and 5
                      "avg_maxt", "avg_mint", ## 6 and 7
                      "low_maxt", "low_mint", ## 8 and 9
-                     "rain_sum", "radn_sum", "radn_avg", ## 10, 11, 12
-                     "first_half_frost", "second_half_frost", ## 13, 14
-                     "frost_free_period", "frost_days", ## 15, 16
-                     "high_classic_tt", "avg_classic_tt", ## 17, 18
-                     "high_heatstress_tt", "avg_heatstress_tt") ## 19, 20
+                     "rain_sum", "rain_avg", ## 10, 11
+                     "radn_sum", "radn_avg", ## 12, 13
+                     "first_half_frost", "second_half_frost", ## 14, 15
+                     "frost_free_period", "frost_days", ## 16, 17
+                     "high_classic_tt", "avg_classic_tt", ## 18, 19
+                     "high_heatstress_tt", "avg_heatstress_tt") ## 20, 21
 
   cols.to.delete <- NULL
   
   if(isFALSE(compute.frost)){
-    cols.to.delete <- c(cols.to.delete, 13:16)
+    cols.to.delete <- c(cols.to.delete, 14:17)
   }
 
   if(isFALSE("Classic_TT" %in% names(x))){
-    cols.to.delete <- c(cols.to.delete, 17:18)
+    cols.to.delete <- c(cols.to.delete, 18:19)
   }
     
   if(isFALSE("HeatStress_TT" %in% names(x))){
-    cols.to.delete <- c(cols.to.delete, 19:20)
+    cols.to.delete <- c(cols.to.delete, 20:21)
   }
   
   if(!is.null(cols.to.delete)) ans <- ans[, -cols.to.delete, drop = FALSE]
@@ -887,17 +903,24 @@ summary.met <- function(object, ..., years, months, days, julian.days,
   }
   
   ansd <- as.data.frame(ans)
-  if(inherits(months, "integer")){
-    if(grepl(":", deparse(months), fixed = TRUE)){
-      ansd$months <- rep(paste(range(months), collapse = ":"), n.years)    
+  
+  if(by == "year"){
+    if(inherits(months, "integer")){
+      if(grepl(":", deparse(months), fixed = TRUE)){
+        ansd$months <- rep(paste(range(months), collapse = ":"), n.years)    
+      }else{
+        ansd$months <- rep(paste(months, collapse = ","), n.years)    
+      }
     }else{
       ansd$months <- rep(paste(months, collapse = ","), n.years)    
-    }
-  }else{
-    ansd$months <- rep(paste(months, collapse = ","), n.years)  
+    }    
   }
   
-  ansd$days <- rep(deparse(days), n.years)
+  if(by == "year"){
+    ansd$days <- rep(deparse(days), n.years)  
+  }else{
+    ansd$days <- rep(deparse(days), 12)
+  }
   
   if(by == "month"){
     if(missing(years)){

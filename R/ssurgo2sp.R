@@ -268,7 +268,7 @@ ssurgo2sp <- function(mapunit = NULL,
       chorizon3$LL15 <- sr_ll(chorizon3$claytotal.r, chorizon3$sandtotal.r, chorizon3$om.r)
     }
     if(pedotransfer.method == "Tian-Horton"){
-      DUL.method <- "Tian-Horton"
+      LL15.method <- "Tian-Horton"
       oc.r <- chorizon3$om.r / carbon.to.om
       chorizon3$LL15 <- th_ptf(chorizon3$dbthirdbar.r, chorizon3$claytotal.r, 
                               chorizon3$sandtotal.r, oc.r,
@@ -287,7 +287,7 @@ ssurgo2sp <- function(mapunit = NULL,
       chorizon3$SAT <- sr_sat(chorizon3$sandtotal.r, chorizon3$DUL, DUL_S)
     }
     if(pedotransfer.method == "Tian-Horton"){
-      DUL.method <- "Tian-Horton"
+      SAT.method <- "Tian-Horton"
       oc.r <- chorizon3$om.r / carbon.to.om
       chorizon3$SAT <- th_ptf(chorizon3$dbthirdbar.r, chorizon3$claytotal.r, 
                               chorizon3$sandtotal.r, oc.r,
@@ -298,9 +298,11 @@ ssurgo2sp <- function(mapunit = NULL,
   }
   
   ## Convert micro meters per second to mm/day
-  if(any(is.na(chorizon3$ksat.r))){
+  if(all(is.na(chorizon3$ksat.r))){
     if(verbose) message("'ksat.r' is missing. Need to estimate it?")
   }else{
+    if(any(is.na(chorizon3$ksat.r)))
+      if(verbose) message("'ksat.r' is partially missing. Need to estimate it?")
     chorizon3$KS <- chorizon3$ksat.r * 1e-6 * (60 * 60 * 24) * 1e3 
   }
   

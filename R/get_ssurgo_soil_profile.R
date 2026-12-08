@@ -142,12 +142,11 @@ get_ssurgo_soil_profile <- function(lonlat, shift = -1,
   ### Chorizon ###
   chrzns <- fSDA@horizons
   names(chrzns) <- gsub("_", ".", names(chrzns), fixed = TRUE)
-  ### Things missing from horizons: hzthk.r, partdensity, wsatiated.r, wfifteenbar.r, wtenthbar.r, wthirdbar.r,
+  ### Things missing from horizons: hzthk.r, partdensity
   if(sum(grepl("partdensity", names(chrzns))) == 0) chrzns$partdensity <- NA
   if(sum(grepl("hzthk", names(chrzns))) == 0) chrzns$hzthk.r <- NA
-  ## if(sum(grepl("wsatiated", names(chrzns))) == 0) chrzns$wsatiated.r <- NA
-  ## if(sum(grepl("wfifteenbar", names(chrzns))) == 0) chrzns$wfifteenbar.r <- NA
-  
+
+  ### It appears this is always missing
   if(sum(grepl("wthirdbar", names(chrzns))) == 0){
     cokeys <- paste0("('", paste(unique(chrzns$cokey), collapse = "','"), "')")
     qq <- paste("SELECT cokey, chkey, wsatiated_r, wthirdbar_r, wfifteenbar_r FROM chorizon WHERE cokey IN", 
@@ -156,6 +155,9 @@ get_ssurgo_soil_profile <- function(lonlat, shift = -1,
       water.query <- suppressWarnings(suppressMessages(soilDB::SDA_query(qq))) 
     }else{
       water.query <- soilDB::SDA_query(qq)      
+    }
+    if(sum(grepl("wthirdbar", names(chrzns))) == 0 || any(is.na(water.query$wthirdbar_r))){
+      if(verbose) warning("failed to get hydrological properties")
     }
     water.query$index <- with(water.query, paste(cokey, chkey, sep = "_"))
     chrzns$index <- with(chrzns, paste(cokey, chkey, sep = "_"))

@@ -728,6 +728,13 @@ tt_apsim_met <- function(met, dates,
   if(is.na(as.Date(dates[1], format = dates.format))) stop("first date might be in the wrong format")
   if(is.na(as.Date(dates[2], format = dates.format))) stop("second date might be in the wrong format")
   
+  if(length(unique(met$year)) != length(seq(min(met$year), max(met$year)))){
+    cat("unique year length:", length(unique(met$year)), "\n")
+    cat("sequence year length:", length(seq(min(met$year), max(met$year))), "\n")
+    stop("Length of year sequence not equal to unique years. Gaps are not allowed.", call. = FALSE)
+  }
+    
+  
   start.date <- as.Date(paste0("01-01", "-", min(met$year)), format = paste0(dates.format, "-%Y"))
   end.date <- as.Date(paste0("31-12", "-", max(met$year)), format = paste0(dates.format, "-%Y"))
   
@@ -1099,6 +1106,14 @@ plot.met <- function(x, ..., years, met.var,
   
   plot.type <- match.arg(plot.type)
   
+  by <- match.arg(by)
+  
+  if(by == "month" && plot.type != "ts")
+    stop("by = 'month' is only avaialble for plot.type = 'ts'", call. = FALSE)
+
+  if(by == "month" && isFALSE(summary))
+    stop("by = 'month' should be used with summary = TRUE", call. = FALSE)
+  
   if(plot.type %in% c("area", "col") && !summary)
     stop("plot.type = area and plot.type = col are only available when summary = TRUE", call. = FALSE)
   
@@ -1150,6 +1165,7 @@ plot.met <- function(x, ..., years, met.var,
   }
 
   ## Need to make a copy for at least this case
+  if(plot.type == "ts" && climatology) x2 <- x
   if(plot.type == "density" && climatology) x2 <- x
   if(plot.type == "anomaly" && summary) x2 <- x
 
@@ -1422,9 +1438,9 @@ plot.met <- function(x, ..., years, met.var,
     }
     
     if(is.null(list(...)$compute.frost)){
-      valid.met.vars <- c("high_maxt", "high_mint", "avg_maxt", "avg_mint", "low_maxt", "low_mint", "rain_sum", "radn_sum", "radn_avg", "high_classic_tt", "avg_classic_tt", "high_heatstress_tt", "avg_heatstress_tt") 
+      valid.met.vars <- c("high_maxt", "high_mint", "avg_maxt", "avg_mint", "low_maxt", "low_mint", "rain_sum", "rain_avg", "radn_sum", "radn_avg", "high_classic_tt", "avg_classic_tt", "high_heatstress_tt", "avg_heatstress_tt") 
     }else{
-      valid.met.vars <- c("high_maxt", "high_mint", "avg_maxt", "avg_mint", "low_maxt", "low_mint", "rain_sum", "radn_sum", "radn_avg", "first_half_frost", "second_half_frost", "frost_free_period", "frost_days", "high_classic_tt", "avg_classic_tt", "high_heatstress_tt", "avg_heatstress_tt") 
+      valid.met.vars <- c("high_maxt", "high_mint", "avg_maxt", "avg_mint", "low_maxt", "low_mint", "rain_sum", "rain_avg", "radn_sum", "radn_avg", "first_half_frost", "second_half_frost", "frost_free_period", "frost_days", "high_classic_tt", "avg_classic_tt", "high_heatstress_tt", "avg_heatstress_tt") 
     }
     sel.met.var <- sapply(met.var, function(x) grep(x, valid.met.vars)) 
     if(length(sel.met.var) == 0 || is.list(sel.met.var)){
@@ -1438,14 +1454,22 @@ plot.met <- function(x, ..., years, met.var,
       ylabs <- "Temperature (degree C)"
     
     if(plot.type != "anomaly"){
-      if(any(grepl("rain_sum", met.var)) && length(met.var) > 1){
-        cat("Selected met variables:", met.var, "\n")
-        stop("If 'rain_sum' is chosen, it should be the only met variable", call. = FALSE)      
+      if(by == "year"){
+        if(any(grepl("rain_sum", met.var)) && length(met.var) > 1){
+          cat("Selected met variables:", met.var, "\n")
+          stop("If 'rain_sum' is chosen, it should be the only met variable", call. = FALSE)      
+        }        
+      }else{
+       if(any(grepl("rain", met.var)) && length(met.var) > 1)
+         stop("choose either 'rain_sum' or 'rain_avg'", call. = FALSE)
       }
     }
 
     if(any(met.var %in% c("rain_sum")))
       ylabs <- "Rainfall (mm)"
+    
+    if(any(met.var %in% c("rain_avg")))
+      ylabs <- "Daily Rainfall (mm)"
     
     if(any(met.var %in% c("radn_sum", "radn_avg")))
       ylabs <- "Radiation (MJ/m2)"
@@ -1468,30 +1492,143 @@ plot.met <- function(x, ..., years, met.var,
       }
     }
       
-    stmp <- summary(x, ...)      
-    tmp <- NULL
-
-    for(i in seq_along(met.var)){
-      dat <- data.frame(year = stmp$year, met.var = met.var[i], value = stmp[[met.var[i]]])
-      tmp <- rbind(tmp, dat)
+    if(by == "year"){
+      stmp <- summary(x, by = "year", ...)      
+      tmp <- reshape(stmp, 
+                     drop = c("months", "days"),
+                     direction = "long", 
+                     v.names = "value",
+                     timevar = "met.var",
+                     varying = met.var, 
+                     times = met.var,
+                     idvar = "year")
+      row.names(tmp) <- NULL
+    }
+    
+    if(by == "month" && isFALSE(climatology)){
+      if(cumulative)
+        stop("Not implemented yet", call. = FALSE)
+      stmp <- summary(x, by = "month", ...)      
+      tmp <- reshape(stmp, 
+                     drop = c("years", "days"),
+                     direction = "long", 
+                     v.names = "value",
+                     timevar = "met.var",
+                     varying = met.var, 
+                     times = met.var)
+      row.names(tmp) <- NULL
+    }
+    
+    if(by == "month" && climatology){
+      if(cumulative)
+        stop("Not implemented yet", call. = FALSE)
+      if(length(met.var) == 1){
+        if(!met.var %in% c("avg_maxt", "avg_mint", "rain_sum"))
+          stop("For this option only 'avg_maxt', 'avg_mint' and 'rain_sum' are allowed", call. = FALSE)        
+      }
+      stmp <- summary(x2, by = "month", ...) ## This would be the climatology
+      stmp$rain_sum_avg <- stmp$rain_sum / length(unique(x2$year))
+      tmp <- reshape(stmp, 
+                     drop = c("years", "days"),
+                     direction = "long", 
+                     v.names = "value",
+                     timevar = "met.var",
+                     varying = met.var, 
+                     times = met.var)
+      row.names(tmp) <- NULL
+      ### Add month column
+      x.month <- as.numeric(format(as.Date(x$day, format = "%j"), "%m"))
+      x <- add_column_apsim_met(x, value = x.month, name = "month", units = "()")
+      x.maxt <- aggregate(maxt ~ month + Years, data = x, FUN = mean)
+      x.mint <- aggregate(mint ~ month + Years, data = x, FUN = mean)
+      x.rain <- aggregate(rain ~ month + Years, data = x, FUN = sum)
     }
 
     if(plot.type == "ts" && !climatology){
-      gp1 <- ggplot2::ggplot(data = tmp, ggplot2::aes(x = year, y = value, color = met.var)) + 
-        ggplot2::geom_point() + 
-        ggplot2::geom_line() + 
-        ggplot2::ylab(ylabs)
-      print(gp1)      
+      if(by == "year"){
+        gp1 <- ggplot2::ggplot(data = tmp, ggplot2::aes(x = year, y = value, color = met.var)) + 
+          ggplot2::geom_point() + 
+          ggplot2::geom_line() + 
+          ggplot2::ylab(ylabs)
+        print(gp1)      
+      }
+      if(by == "month"){
+        gp1 <- ggplot2::ggplot(data = tmp, ggplot2::aes(x = month, y = value, color = met.var)) + 
+          ggplot2::geom_point() + 
+          ggplot2::geom_line() + 
+          ggplot2::ylab(ylabs) + 
+          ggplot2::scale_x_continuous(breaks = 1:12)
+        print(gp1)      
+      }
     }
     
     if(plot.type == "ts" && climatology){
-      y.ints <- aggregate(value ~ met.var, data = tmp, FUN = mean, na.rm = TRUE)$value
-      gp1 <- ggplot2::ggplot(data = tmp, ggplot2::aes(x = year, y = value, color = met.var)) + 
-        ggplot2::geom_point() + 
-        ggplot2::geom_line() +
-        ggplot2::geom_hline(yintercept = y.ints, linetype = 2) + 
-        ggplot2::ylab(ylabs)
-      print(gp1)      
+      if(by == "year"){
+        y.ints <- aggregate(value ~ met.var, data = tmp, FUN = mean, na.rm = TRUE)$value
+        gp1 <- ggplot2::ggplot(data = tmp, ggplot2::aes(x = year, y = value, color = met.var)) + 
+          ggplot2::geom_point() + 
+          ggplot2::geom_line() +
+          ggplot2::geom_hline(yintercept = y.ints, linetype = 2) + 
+          ggplot2::ylab(ylabs)
+        print(gp1)              
+      }
+      if(by == "month"){
+        if(all(met.var %in% c("avg_maxt", "avg_mint")) && length(met.var) == 2){
+          gp1 <- ggplot2::ggplot() + 
+            ggplot2::geom_ribbon(data = stmp, ggplot2::aes(x = month, 
+                                                           ymin = low_maxt, 
+                                                           ymax = high_maxt,
+                                                           fill = "maxt"),
+                                 alpha = 1/3) +
+            ggplot2::geom_ribbon(data = stmp, ggplot2::aes(x = month, 
+                                                           ymin = low_mint, 
+                                                           ymax = high_mint,
+                                                           fill = "mint"),
+                                 alpha = 1/3) +
+            ggplot2::scale_x_continuous(breaks = 1:12) + 
+            ggplot2::geom_line(data = x.maxt, ggplot2::aes(x = month, y = maxt, color = Years)) +
+            ggplot2::geom_line(data = x.mint, ggplot2::aes(x = month, y = mint, color = Years)) +
+            ggplot2::ylab(ylabs)
+          print(gp1)          
+        }
+        if(length(met.var) == 1){
+          if(met.var == "avg_maxt"){
+            gp1 <- ggplot2::ggplot() + 
+              ggplot2::geom_ribbon(data = stmp, ggplot2::aes(x = month, 
+                                                             ymin = low_maxt, 
+                                                             ymax = high_maxt,
+                                                             fill = "maxt"),
+                                   alpha = 1/3) +
+              ggplot2::scale_x_continuous(breaks = 1:12) + 
+              ggplot2::geom_line(data = x.maxt, ggplot2::aes(x = month, y = maxt, color = Years)) +
+              ggplot2::ylab(ylabs)
+            print(gp1)          
+          }
+          if(met.var == "avg_mint"){
+            gp1 <- ggplot2::ggplot() + 
+              ggplot2::geom_ribbon(data = stmp, ggplot2::aes(x = month, 
+                                                             ymin = low_mint, 
+                                                             ymax = high_mint,
+                                                             fill = "mint"),
+                                   alpha = 1/3) +
+              ggplot2::scale_x_continuous(breaks = 1:12) + 
+              ggplot2::geom_line(data = x.maxt, ggplot2::aes(x = month, y = mint, color = Years)) +
+              ggplot2::ylab(ylabs)
+            print(gp1)          
+          }
+          if(met.var == "rain_sum"){
+            gp1 <- ggplot2::ggplot() + 
+              ggplot2::geom_line(data = stmp, ggplot2::aes(x = month, 
+                                                           y = rain_sum_avg)) +
+              ggplot2::geom_point(data = stmp, ggplot2::aes(x = month, 
+                                                           y = rain_sum_avg)) +
+              ggplot2::scale_x_continuous(breaks = 1:12) + 
+              ggplot2::geom_line(data = x.rain, ggplot2::aes(x = month, y = rain, color = Years)) +
+              ggplot2::ylab(ylabs)
+            print(gp1)          
+          }
+        }
+      }
     }
     
     if(plot.type == "area"){
@@ -1501,11 +1638,36 @@ plot.met <- function(x, ..., years, met.var,
       print(gp1)      
     }
     
-    if(plot.type == "col"){
-      gp1 <- ggplot2::ggplot(data = tmp, ggplot2::aes(x = year, y = value, fill = met.var)) + 
-        ggplot2::geom_col() + 
-        ggplot2::ylab(ylabs)
-      print(gp1)      
+    if(plot.type == "col" && !climatology){
+      if(by == "year"){
+        gp1 <- ggplot2::ggplot(data = tmp, ggplot2::aes(x = year, y = value, fill = met.var)) + 
+          ggplot2::geom_col() + 
+          ggplot2::ylab(ylabs)
+        print(gp1)              
+      }
+      # if(by == "month"){
+      #   ## browser()
+      #  gp1 <- ggplot2::ggplot(data = stmp, ggplot2::aes(x = stmp, y = value, fill = met.var)) + 
+      #    ggplot2::geom_col() + 
+      #    ggplot2::ylab(ylabs)
+      #  print(gp1)
+      # }
+    }
+    
+    if(plot.type == "col" && climatology){
+      if(by == "year"){
+        gp1 <- ggplot2::ggplot(data = tmp, ggplot2::aes(x = year, y = value, fill = met.var)) + 
+          ggplot2::geom_col() + 
+          ggplot2::ylab(ylabs)
+        print(gp1)              
+      }
+      if(by == "month"){
+        stmp <- summary(x, by = "month") 
+        gp1 <- ggplot2::ggplot(data = stmp, ggplot2::aes(x = stmp, y = value, fill = met.var)) + 
+          ggplot2::geom_col() + 
+          ggplot2::ylab(ylabs)
+        print(gp1)
+      }
     }
     
     if(!climatology){

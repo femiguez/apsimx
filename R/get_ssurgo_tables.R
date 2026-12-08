@@ -117,9 +117,16 @@ get_ssurgo_tables <- function(lonlat, shift = -1, aoi, verbose = FALSE, ...){
   cmpnt$geomdesc <- cmpnt$geompos
   
   ### Getting interpretation information ----
-  cointer <- soilDB::get_cointerp_from_SDA(sql,
-                                           mrulename = "NCCPI - National Commodity Crop Productivity Index (Ver 3.0)",
-                                           duplicates = TRUE)
+  if(verbose == FALSE){
+    cointer <- suppressWarnings(suppressMessages(soilDB::get_cointerp_from_SDA(sql,
+                                                                               mrulename = "NCCPI - National Commodity Crop Productivity Index (Ver 3.0)",
+                                                                               duplicates = TRUE)))
+    
+  }else{
+    cointer <- soilDB::get_cointerp_from_SDA(sql,
+                                             mrulename = "NCCPI - National Commodity Crop Productivity Index (Ver 3.0)",
+                                             duplicates = TRUE)
+  }
   
   ### retrieve the state information ###
   ## This is unnecessary, but it works for now
@@ -129,17 +136,31 @@ get_ssurgo_tables <- function(lonlat, shift = -1, aoi, verbose = FALSE, ...){
   ii <- as.integer(sf::st_intersects(pspg, states))
   cmpnt$state <- states[["NAME"]][[ii]]
   
-  ### Alternative Chorizon ###
-  ## chrz <- soilDB::get_chorizon_from_SDA(WHERE = paste("cokey", ))
   ### Chorizon ###
   chrzns <- fSDA@horizons
   names(chrzns) <- gsub("_", ".", names(chrzns), fixed = TRUE)
-  ### Things missing from horizons: hzthk.r, partdensity, wsatiated.r, wfifteenbar.r, wtenthbar.r, wthirdbar.r,
+  ### Things missing from horizons: hzthk.r, partdensity
   if(sum(grepl("partdensity", names(chrzns))) == 0) chrzns$partdensity <- NA
   if(sum(grepl("hzthk", names(chrzns))) == 0) chrzns$hzthk.r <- NA
-  if(sum(grepl("wsatiated", names(chrzns))) == 0) chrzns$wsatiated.r <- NA
-  if(sum(grepl("wfifteenbar", names(chrzns))) == 0) chrzns$wfifteenbar.r <- NA
-  if(sum(grepl("wthirdbar", names(chrzns))) == 0) chrzns$wthirdbar.r <- NA
+
+  if(sum(grepl("wthirdbar", names(chrzns))) == 0){
+    cokeys <- paste0("('", paste(unique(chrzns$cokey), collapse = "','"), "')")
+    qq <- paste("SELECT cokey, chkey, wsatiated_r, wthirdbar_r, wfifteenbar_r FROM chorizon WHERE cokey IN", 
+                cokeys, "ORDER BY cokey, chkey DESC")
+    if(verbose == FALSE){
+      water.query <- suppressWarnings(suppressMessages(soilDB::SDA_query(qq))) 
+    }else{
+      water.query <- soilDB::SDA_query(qq)      
+    }
+    if(sum(grepl("wthirdbar", names(chrzns))) == 0 || any(is.na(water.query$wthirdbar_r))){
+      if(verbose) warning("failed to get hydrological properties")
+    }
+    water.query$index <- with(water.query, paste(cokey, chkey, sep = "_"))
+    chrzns$index <- with(chrzns, paste(cokey, chkey, sep = "_"))
+    chrzns <- merge(chrzns, water.query)
+    names(chrzns) <- gsub("_", ".", names(chrzns), fixed = TRUE)
+    chrzns$index <- NULL
+  }
   
   if(shift <= 0 && missing(aoi)){
     spg.sf <- sf::st_as_sf(spg)
