@@ -6,10 +6,12 @@
 \usage{
 \method{plot}{met}(
   x,
+  y,
   ...,
   years,
   met.var,
-  plot.type = c("ts", "area", "col", "density", "anomaly"),
+  plot.type = c("ts", "area", "col", "density", "anomaly", "quadrant-annual",
+    "quadrant-month"),
   cumulative = FALSE,
   facet = FALSE,
   climatology = FALSE,
@@ -20,12 +22,15 @@
 \arguments{
 \item{x}{object of class \sQuote{met}}
 
-\item{...}{additional arguments. None used at the moment.}
+\item{y}{meteorological variable to use for plotting. Either use \sQuote{y}
+or \sQuote{met.var}, but not both.}
+
+\item{...}{additional arguments.}
 
 \item{years}{optional argument to subset years}
 
 \item{met.var}{optional argument to choose a certain variable. By default,
-temperature (min and max) is displayed}
+temperature (min and max) is displayed (in some plots).}
 
 \item{plot.type}{type of plot, default is \sQuote{ts} or time-series. 
 The options \sQuote{area} and \sQuote{col} are only available when summary = TRUE.
@@ -34,7 +39,7 @@ argument cumulative is treated as TRUE regardless.}
 
 \item{cumulative}{default is FALSE. Especially useful for \sQuote{rain}.}
 
-\item{facet}{whether to display the years in in different panels (facets). Not implemented yet.}
+\item{facet}{whether to display different panels (facets). Not implemented yet.}
 
 \item{climatology}{logical (default FALSE). Whether to display the \sQuote{climatology}
 which would be the average of the data. 

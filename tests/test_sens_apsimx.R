@@ -1,5 +1,7 @@
 ## This test will build from simple to more complex sensitivity analysis
 
+### This file was tested with version 2.8.300 on Dec 10 2026
+
 require(apsimx)
 packageVersion("apsimx")
 require(ggplot2)
@@ -25,7 +27,6 @@ if(run.sens.apsimx){
               parm = "VariableNames",
               value = "[Wheat].Leaf.Transpiration",
               overwrite = TRUE)
-  
   
   sim0 <- apsimx("WheatRye.apsimx")
   
@@ -273,11 +274,19 @@ if(run.sens.apsimx){
 
   sns.nn <- sens_apsimx("Wheat.apsimx", src.dir = tmp.dir,
                         parm.paths = c(pp1, pp2),
-                        grid = grd, summary = "none",
+                        grid = grd, 
+                        summary = "none",
                         cores = 2L)
   
-  summary(sns.nn, select = "Wheat.AboveGround.Wt")
+  sns.nn.a1 <- aggregate(sns.nn, FUN = mean)
+  summary(sns.nn.a1, select = "Wheat.AboveGround.Wt")
   
+  sns.nn.a2 <- aggregate(sns.nn, FUN = var)
+  summary(sns.nn.a2, select = "Wheat.AboveGround.Wt")
+  
+  sns.nn.a3 <- aggregate(sns.nn, FUN = mean, subset = Date > as.Date("1950-01-01"))
+  summary(sns.nn.a3, select = "Wheat.AboveGround.Wt")
+
   ## it is possible to use the package sensitivity to design an experiment
   library(sensitivity)
   X.mrrs <- morris(factors = c("Fertiliser", "Population"), r = 3, 
@@ -378,7 +387,9 @@ if(run.sens.apsimx.cores){
   ## Mac 2021 (Mar 2025): 1.5 minutes
   summary(sns)
   summary(sns, select = "Wheat.AboveGround.Wt", scale = TRUE)
+  summary(sns, select = "Wheat.AboveGround.Wt", scale = FALSE)
   summary(sns, select = "AboveGround", scale = TRUE)
+  summary(sns, select = "AboveGround", scale = FALSE)
   
   start <- Sys.time()
   sns.c2 <- sens_apsimx("Wheat.apsimx", src.dir = tmp.dir,
@@ -414,7 +425,25 @@ if(run.sens.apsimx.cores){
                         summary = "none",
                         grid = grd)
   (Sys.time() - start)
+
+  sns.s0.a1 <- aggregate(sns.s0, FUN = var)  
+  ## summary(sns.s0.a1$grid.sims)
+  summary(sns.s0.a1, select = "Wheat.Grain.Total.Wt")
+  s1 <- summary(sns.s0.a1, select = "Wheat.Grain.Total.Wt")
+
+  ## This apparently works as expected
+  sns.s0.a2 <- aggregate(sns.s0, FUN = mean, subset = Date > as.Date("1950-01-01"))  
+  sns.s0.a3 <- aggregate(sns.s0, FUN = var, subset = Date > as.Date("1950-01-01"))  
   
+  ## This works but results do not make sense
+  sns.s0.a4 <- aggregate(sns.s0, by = ~Date, FUN = mean) 
+  
+  sns.s0.a22 <- aggregate(sns.s0, FUN = mean, subset = Date > as.Date("1950-01-01") & Zone == "Field")  
+  sns.s0.a32 <- aggregate(sns.s0, FUN = var, subset = Date > as.Date("1950-01-01") & Yield > 0)  
+  
+  summary(sns.s0.a3, select = "Wheat.Grain.Total.Wt")
+  s3 <- summary(sns.s0.a3, select = "Wheat.Grain.Total.Wt")
+
   start <- Sys.time()
   sns.s0.c2 <- sens_apsimx("Wheat.apsimx", src.dir = tmp.dir,
                            parm.paths = c(pp1, pp2),
@@ -424,30 +453,23 @@ if(run.sens.apsimx.cores){
   (Sys.time() - start)
   ### The difference in times here are: Mac 2017 (1 core) - 1.63 vs. (2 cores) - 1.1
   ### The difference in times here are: Mac 2021 (1 core) - 1.52 vs. (2 cores) - 54.4 seconds
-  ## library(arsenal) 
   
-  ## Data.frames are not identical, but summary results are
-  ## cm1 <- arsenal::comparedf(sns.s0$grid.sims, sns.s0.c2$grid.sims)
-  sns.s0$grid.sims[78, "Fertiliser"]
-  sns.s0.c2$grid.sims[78, "Fertiliser"]
-  ## The results are the same, but in different order
+  test.all.equal <- all.equal(sns.s0$grid.sims, sns.s0.c2$grid.sims)
   
-  summary(sns.s0, select = "AboveGround.Wt", scale = TRUE)
-  summary(sns.s0.c2, select = "AboveGround.Wt", scale = TRUE)
+  if(isFALSE(test.all.equal))
+    stop("results with one core do not match results with two cores", call. = FALSE)
   
-  summary(sns.s0, select = "AboveGround.N", scale = TRUE)
-  summary(sns.s0.c2, select = "AboveGround.N", scale = TRUE)
+  sns.s0.a11 <- aggregate(sns.s0, FUN = var)
+  sns.s0.c2.a11 <- aggregate(sns.s0, FUN = var)
   
-  summary(sns.s0, select = "Yield", scale = TRUE)
-  summary(sns.s0.c2, select = "Yield", scale = TRUE)
+  summary(sns.s0.a11, select = "AboveGround.Wt", scale = TRUE)
+  summary(sns.s0.c2.a11, select = "AboveGround.Wt", scale = TRUE)
   
-  ### What if I reorder the simulations?
-  snsd1 <- sns.s0$grid.sims
-  snsd2 <- sns.s0.c2$grid.sims
-
-  snsd1.o <- snsd1[order(snsd1$Fertiliser, snsd1$Population, snsd1$Date), ]
-  snsd2.o <- snsd2[order(snsd2$Fertiliser, snsd2$Population, snsd2$Date), ]
-  ##cmpd12 <- arsenal::comparedf(snsd2.o, snsd2.o)   
+  summary(sns.s0.a11, select = "AboveGround.N", scale = TRUE)
+  summary(sns.s0.c2.a11, select = "AboveGround.N", scale = TRUE)
+  
+  summary(sns.s0.a11, select = "Yield", scale = TRUE)
+  summary(sns.s0.c2.a11, select = "Yield", scale = TRUE)
   
   ### Clean up
   file.remove(dir(pattern = "Wheat"))
@@ -599,7 +621,8 @@ if(run.multiple.soils.sens.apsimx){
                            replacement = rep(FALSE, 2),
                            grid = grd,
                            summary = "none",
-                           soil.profiles = sps)
+                           soil.profiles = sps,
+                           cores = 2L)
   (Sys.time() - start)
   
   head(sns.soil0$grid.sims[, c(1, 2, 3, 9)])
@@ -629,5 +652,19 @@ if(run.multiple.soils.sens.apsimx){
   #### There appears to be no benefit with such a small number of simulations,
   #### but it runs...
   
+  #### Testing functionality of aggregate function ----
+  sns.soil0.c2.a1 <- aggregate(sns.soil0.c2, FUN = var, subset = SimulationName == "SimulationMaize", na.rm = TRUE)
+  
+  summary(sns.soil0.c2.a1)
+  
+  sns.soil0.c2.a2 <- aggregate(sns.soil0.c2, subset = SimulationName == "SimulationSoybean", FUN = var, na.rm = TRUE)
+  
+  summary(sns.soil0.c2.a2)
+  
+  summary(sns.soil0.c2.a1, select = "Maize.Total.Wt")
+  
+  ### Clean up
+  file.remove("MaizeSoybean.apsimx")
+  file.remove("Ames.met")
   
 }

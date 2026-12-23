@@ -132,7 +132,13 @@ edit_apsimx_replacement <- function(file = "",
   if(length(frn) == 0){
     ### Here we try a different root
     root <- list('Models.Core.Folder', NA)
-    frn <- grep(root[[1]], apsimx_json$Children, fixed = TRUE)  
+    frn <- grep(root[[1]], apsimx_json$Children, fixed = TRUE) 
+    
+    if(length(frn) == 0){
+      ## Maybe there are no folders and just simulations
+      root <- list('Models.Core.Simulation', NA)
+      frn <- grep(root[[1]], apsimx_json$Children, fixed = TRUE)
+    }
     
     if(length(frn) != 1){
       apsimx_json_names <- sapply(apsimx_json$Children, function(x) x$Name)
@@ -179,6 +185,9 @@ edit_apsimx_replacement <- function(file = "",
     if(grepl(".Replacements.", node.string)){
       node.string <- strsplit(node.string, ".Replacements.", fixed = TRUE)[[1]][2]
     }
+    if(grepl("Simulations", node.string)){
+      node.string <- strsplit(node.string, "Simulations.", fixed = TRUE)[[1]][2]
+    }
     nodes <- strsplit(node.string, ".", fixed = TRUE)[[1]]
     node <- nodes[1]
     if(!is.na(nodes[2])) node.child <- nodes[2]
@@ -188,12 +197,36 @@ edit_apsimx_replacement <- function(file = "",
     if(!is.na(nodes[6])) node.sub4child <- nodes[6]
     if(!is.na(nodes[7])) node.sub5child <- nodes[7]
   }
-  
+
   if(missing(node)) return(cat("Please provide a node \n"))
   ## Let's call this level = 0, at the 'node' level (nothing to edit)
   lvl <- -1
+  
   wrn <- grep(node, replacements.node.names)
-  rep.node <- replacements.node$Children[[wrn]]
+  if(length(wrn) == 0){
+    if(verbose){
+      cat("node: ", node, "did not match replacement.node.names \n")
+      cat("replacement node names: ", replacements.node.names, "\n")
+    } 
+    wrn <- match(node, replacements.node$Name)
+    if(length(wrn) == 1){
+      rep.node <- replacements.node
+    }
+    if(length(wrn) == 0){
+      cat("node.child: ", node, " did not match replacement names.\n")
+      cat("replacement node names: ", replacements.node.names, "\n")
+      stop("mismatch between node.child and replacement node names", call. = FALSE)      
+    }
+  }else{
+    if(length(wrn) == 1)
+      rep.node <- replacements.node$Children[[wrn]]
+    
+    if(length(wrn) > 1){
+      cat("node: ", node, "\n")
+      cat("replacement node names: ", replacements.node.names, "\n")
+      stop("node matched multiple replacement node names", call. = FALSE)
+    }
+  }
   
   if(!is.null(rep.node$CropType) && verbose) cat("CropType", rep.node$CropType,"\n")
   

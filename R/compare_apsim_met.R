@@ -587,7 +587,7 @@ summary.met <- function(object, ..., years, months, days, julian.days,
     }
     if(by == "month"){
       ans[,10] <- round(stats::aggregate(rain ~ month, data = x, FUN = sum, na.rm = na.rm)$rain, digits) 
-      ans[,11] <- round(stats::aggregate(rain ~ month, data = x, FUN = mean, na.rm = na.rm)$rain, digits) 
+      ans[,11] <- round(ans[, 10]/n.years, digits) 
     }
   }
   ## Total and mean radiation

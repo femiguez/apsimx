@@ -615,7 +615,7 @@ summary.sens_apsim <- function(object, ..., formula, scale = FALSE, select = "al
     
     y <- object$grid.sims[[nms.resp.var[.i]]]
     
-    if(suppressWarnings(var(y, na.rm = TRUE) == 0) || is.character(y[1]) || !is.numeric(y)) next
+    if(suppressWarnings(var(y, na.rm = TRUE) == 0) || is.character(y[1]) || !is.numeric(y) || all(is.na(y))) next
 
     if(scale){
       if(any(sapply(object$grid, function(x) is.character(x) || is.factor(x))))
@@ -735,7 +735,9 @@ print.sens_apsim <- function(x, ..., variables = FALSE, summary = FALSE){
 #' @param by perform aggregation by a variable in the simulation grid 
 #' @param FUN scalar function as used in \code{\link{aggregate}}
 #' @param ... additional arguments passed to other functions
+#' @param subset select specific rows as in \code{\link{subset}}
 #' @param select select specific columns as in \code{\link{subset}}
+#' @param na.rm whether missing data should be removed. Default is FALSE.
 #' @returns an object of class \sQuote{sens_apsim}, but aggregated by some scalar function.
 #' If argument \sQuote{by} is present, a new \sQuote{grid} will be created
 #' @export
@@ -743,7 +745,13 @@ print.sens_apsim <- function(x, ..., variables = FALSE, summary = FALSE){
 #' ## An example for this function would require running
 #' ## function sens_apsimx first with summary = "none" 
 #' ## and then applying it. After that, use summary. 
-aggregate.sens_apsim <- function(x, by, FUN, ..., select){
+aggregate.sens_apsim <- function(x, by, FUN, ..., subset = NULL, select = NULL, na.rm = FALSE){
+  
+   subset <- substitute(subset)
+   
+   subset.names <- NA
+   
+   chkDots(...) ### Apparently this is needed?
   
   if(attr(x$grid.sims, "summary") != "none")
     stop("aggregate should be applied to an object which has not been summarized", call. = FALSE)
@@ -764,33 +772,99 @@ aggregate.sens_apsim <- function(x, by, FUN, ..., select){
   ### Fix names
   names(x$grid.sims) <- make.names(names(x$grid.sims), unique = TRUE)
 
-  if(!missing(select)){
-    resp.sel <- grep(select, names(x$grid.sims), value = TRUE)
+  if(!is.null(select) && is.null(subset)){
+    ## select columns should not be in 'names(x$grid)'
+    ggn <- unlist(lapply(select, FUN = grep, x = names(x$grid)))
+    if(length(ggn) > 0)
+      stop("'select' elements should not be in the 'grid' names", call. = FALSE)
+    resp.sel <- unique(unlist(lapply(select, FUN = grep, x = names(x$grid.sims), value = TRUE)))
     col.sel <- c(names(x$grid), resp.sel)
     x$grid.sims <- subset(x$grid.sims, select = col.sel)  
   }
+
+  if(!is.null(subset) && is.null(select)){
+    x$grid.sims <- subset(x$grid.sims, subset = eval(subset, x$grid.sims))
+    if(nrow(x$grid.sims) == 0)
+      stop("'subset' resulted in zero rows", call. = FALSE)
+    subset.names <- all.vars(subset)
+  }
+  
+  if(!is.null(subset) && !is.null(select))
+    stop("This is not implemented yet", call. = FALSE)
+  
+  # dots <- list(...)
+  # 
+  # ### I need an option if subset gets passed as dots
+  # if(length(dots) > 0 && is.null(subset)){
+  #   edots <- eval(substitute(dots), x, parent.frame())
+  #   x$grid.sims <- subset(x$grid.sims, subset = edots)
+  #   if(nrow(x$grid.sims) == 0)
+  #     stop("'subset' resulted in zero rows", call. = FALSE)
+  # }
+  ncol.orig <- ncol(x$grid.sims)
+  x.names.orig <- names(x$grid.sims)
+  
+  if(isFALSE(na.rm)){
+    if(any(is.na(x$grid.sims)))
+      stop("missing data in x$grid.sims", call. = FALSE)      
+  }else{
+    x$grid.sims <- x$grid.sims[, colSums(!is.na(x$grid.sims)) > 0, drop = FALSE]      
+    
+    ncol.all <- ncol(x$grid.sims)
+    x.names.all <- names(x$grid.sims)
+    
+    if(ncol(x$grid.sims) < ncol.orig){
+      message("removed columns with all missing data")
+      cat("columns removed:", setdiff(x.names.orig, names(x$grid.sims)), "\n")
+    }
+    
+    x$grid.sims <- x$grid.sims[, colSums(is.na(x$grid.sims)) == 0, drop = FALSE]      
+    
+    if(ncol(x$grid.sims) < ncol.all){
+      message("removed columns with some missing data")
+      cat("columns removed:", setdiff(x.names.all, names(x$grid.sims)))
+    }
+    
+    if(nrow(x$grid.sims) == 0)
+      stop("all data were removed because of missing values", call. = FALSE)
+  }
+
+  wnv <- sapply(x$grid.sims, is.numeric)
+  wnvn0 <- names(x$grid.sims)[wnv]
+  wnvn <- union(names(x$grid), wnvn0) ### Do not drop characters or factors from grid
+
+  if(!all(is.na(subset.names))){
+    for(i in subset.names){
+      if(i %in% names(x$grid))
+        stop("subset variables cannot be in grid names")
+      if(!is.numeric(x$grid.sims[[i]])){
+        x$grid.sims[[i]] <- NULL
+        cat("'subset' : ", i," column was dropped from grid.sims because it is not 'numeric'" ,"\n") 
+      }else{
+        wnvn <- union(i, wnvn)
+      }
+    }
+  }
   
   if(missing(by)){
-    wnv <- sapply(x$grid.sims, is.numeric)
-    wnvn <- names(x$grid.sims)[wnv]
+
     x$grid.sims <- subset(x$grid.sims, select = wnvn)
+
     nms.resp.var <- setdiff(names(x$grid.sims), names(x$grid))
-    lhs <- paste0("cbind(", paste(nms.resp.var, collapse = ","), ")")
     rhs <- paste(names(x$grid), collapse = "+")
+    lhs <- paste0("cbind(", paste(nms.resp.var, collapse = ","), ")")
     frm <- stats::as.formula(paste(lhs, "~", rhs))
-    x$grid.sims <- aggregate(frm, data = x$grid.sims, FUN = FUN)    
+    x$grid.sims <- aggregate(frm, data = x$grid.sims, FUN = FUN)  
     
     if(nrow(x$grid) != nrow(x$grid.sims))
-      stop("'aggregate' did not results in the correct number of rows")
-    
-  }else{
-    
-    wnv <- sapply(x$grid.sims, is.numeric)
-    wnvn <- names(x$grid.sims)[wnv]
+        stop("'aggregate' did not result in the correct number of rows")      
 
-    if(inherits(by, "formula")) 
+  }else{
+
+    if(inherits(by, "formula")){
       by <- all.vars(by)
-    
+    } 
+
     if(!is.character(by))
       stop("'by' should be a character or formula")
     
@@ -813,11 +887,13 @@ aggregate.sens_apsim <- function(x, by, FUN, ..., select){
         stop("'by' is not present in simulation grid")
     
     x$grid.sims <- subset(x$grid.sims, select = c(wnvn, by))
+
     nms.resp.var <- setdiff(names(x$grid.sims), c(names(x$grid), by))
-    lhs <- paste0("cbind(", paste(nms.resp.var, collapse = ","), ")")  
     rhs <- paste(c(names(x$grid), by), collapse = "+")
+    lhs <- paste0("cbind(", paste(nms.resp.var, collapse = ","), ")")
+
     frm <- stats::as.formula(paste(lhs, "~", rhs))
-    x$grid.sims <- aggregate(frm, data = x$grid.sims, FUN = FUN)  
+    x$grid.sims <- aggregate(frm, data = x$grid.sims, FUN = FUN, na.rm = TRUE)  
     x$grid <- subset(x$grid.sims, select = c(names(x$grid), by))
   }
 

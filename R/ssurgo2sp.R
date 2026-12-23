@@ -3,6 +3,12 @@
 #'  Soil Water Characteristic Estimates by Texture and Organic Matter for Hydrologic Solutions.
 #'  Soil Sci. Soc. Am. J. 70:1569–1578 (2006). 
 #'  
+#'  For the van Bemmelen factor see Precocious 19th century soil carbon science by Minasny et al.
+#'  Geoderma Regional. Sep 2020
+#'  
+#'  A critical review of the conventional SOC to SOM conversion factor. Douglas W. Pribyl.
+#'  Geoderma. 2010
+#'  
 #' 
 #' @title Take in \acronym{SSURGO} csv files and create a soil profile
 #' @name ssurgo2sp
@@ -17,7 +23,7 @@
 #' @param soil.bottom bottom of the soil profile
 #' @param method method used for interpolation (see \code{\link{approx}})
 #' @param nlayers number of soil layers to generate
-#' @param carbon.to.om conversion factor from carbon to organic matter (default is 1.724). This is known as the \sQuote{von Bemmelen factor}. 
+#' @param carbon.to.om conversion factor from carbon to organic matter (default is 1.724). This is known as the \sQuote{van Bemmelen factor}. 
 #' @param pedotransfer.method \sQuote{Saxton-Rawls} or \sQuote{Tian-Horton}.
 #' @param force.pedotransfer.method whether to force the use of pedotransfer functions (default is FALSE).
 #' @param verbose whether to print details of the process

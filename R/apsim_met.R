@@ -1057,16 +1057,18 @@ pp_apsim_met <- function(metfile, lat, sun_angle=0){
 #' @description Some plots are similar to APSIM, others are different
 #' and more useful in some respects
 #' @param x object of class \sQuote{met}
-#' @param ... additional arguments. None used at the moment.
+#' @param y meteorological variable to use for plotting. Either use \sQuote{y}
+#' or \sQuote{met.var}, but not both.
+#' @param ... additional arguments. 
 #' @param years optional argument to subset years
 #' @param met.var optional argument to choose a certain variable. By default,
-#' temperature (min and max) is displayed
+#' temperature (min and max) is displayed (in some plots).
 #' @param plot.type type of plot, default is \sQuote{ts} or time-series. 
 #' The options \sQuote{area} and \sQuote{col} are only available when summary = TRUE.
 #' Option \sQuote{density} produces a simple plot. Option \sQuote{anomaly} ignores
 #' argument cumulative is treated as TRUE regardless.
 #' @param cumulative default is FALSE. Especially useful for \sQuote{rain}.
-#' @param facet whether to display the years in in different panels (facets). Not implemented yet.
+#' @param facet whether to display different panels (facets). Not implemented yet.
 #' @param climatology logical (default FALSE). Whether to display the \sQuote{climatology}
 #' which would be the average of the data. 
 #' Ideally, there are at least 20 years in the \sQuote{met} object.
@@ -1091,8 +1093,10 @@ pp_apsim_met <- function(metfile, lat, sun_angle=0){
 #' p1 + ggtitle("Cumulative rain for 2012-2015")
 #' }
 #' 
-plot.met <- function(x, ..., years, met.var, 
-                     plot.type = c("ts", "area", "col", "density", "anomaly"), 
+plot.met <- function(x, y, ..., 
+                     years, 
+                     met.var, 
+                     plot.type = c("ts", "area", "col", "density", "anomaly", "quadrant-annual", "quadrant-month"), 
                      cumulative = FALSE,
                      facet = FALSE,
                      climatology = FALSE,
@@ -1106,6 +1110,12 @@ plot.met <- function(x, ..., years, met.var,
   
   plot.type <- match.arg(plot.type)
   
+  if(!missing(y) && !missing(met.var)){
+    stop("Either use 'y' or 'met.var'. Not both", call. = FALSE)
+  }
+  
+  if(!missing(y)) met.var <- y
+  
   by <- match.arg(by)
   
   if(by == "month" && plot.type != "ts")
@@ -1116,6 +1126,12 @@ plot.met <- function(x, ..., years, met.var,
   
   if(plot.type %in% c("area", "col") && !summary)
     stop("plot.type = area and plot.type = col are only available when summary = TRUE", call. = FALSE)
+  
+  if(plot.type %in% c("quadrant-annual") && !summary)
+    stop("If plot.type = 'quadrant-annual', summary should be set equal to TRUE", call. = FALSE)
+
+  if(plot.type %in% c("quadrant-month") && !summary)
+    stop("If plot.type = 'quadrant-month', summary should be set equal to TRUE", call. = FALSE)
   
   ## Global variables?
   day <- NULL; cum.maxt <- NULL; Years <- NULL; cum.mint <- NULL;
@@ -1164,10 +1180,13 @@ plot.met <- function(x, ..., years, met.var,
       stop("Selected year is not within the range of the data", call. = FALSE)    
   }
 
-  ## Need to make a copy for at least this case
+  ## Need to make a copy for at least a few cases
   if(plot.type == "ts" && climatology) x2 <- x
   if(plot.type == "density" && climatology) x2 <- x
   if(plot.type == "anomaly" && summary) x2 <- x
+  if(plot.type == "anomaly") x2 <- x
+  if(plot.type == "quadrant-annual") x2 <- x
+  if(plot.type == "quadrant-month") x2 <- x
 
   if(!missing(years)){
     x <- x[x$year %in% years,]
@@ -1381,6 +1400,7 @@ plot.met <- function(x, ..., years, met.var,
                               CropHeatUnit_TT = "(Cd)",
                               photoperiod = "(hours)")
       
+      ### This is for the selected years
       xdat <- NULL
       for(i in seq_along(sort(unique(x$year)))){
         yr <- sort(unique(x$year))[i]
@@ -1407,20 +1427,53 @@ plot.met <- function(x, ..., years, met.var,
                                        Classic_TT = x.dag.classic_tt))
       }
       xdat$year <- as.factor(xdat$year)
-      ## browser()
       xdats <- subset(xdat, select = c("year", "day", met.var))
       names(xdats) <- c("year", "day", "met.var")
+      
+      ### This is for the climatology
+      xdatc <- NULL
+      for(i in seq_along(sort(unique(x2$year)))){
+        yr <- sort(unique(x2$year))[i]
+        x2.tmp <- x2[x2$year == yr, ,drop = FALSE]
+        if(nrow(x2.tmp) < 365){
+          message(paste("year:", unique(x2$year)[i], "was removed as it is incomplete"))
+          next ## Skip incomplete years
+        } 
+        if(nrow(x2.tmp) == 366) x2.tmp <- x2.tmp[1:365,]
+        x2.dag.maxt <- cumsum(x2.tmp$maxt) - cumsum(maxt.climatology[1:365, "maxt"])
+        x2.dag.mint <- cumsum(x2.tmp$mint) - cumsum(mint.climatology[1:365, "mint"])
+        x2.dag.rain <- cumsum(x2.tmp$rain) - cumsum(rain.climatology[1:365, "rain"])
+        x2.dag.radn <- cumsum(x2.tmp$radn) - cumsum(radn.climatology[1:365, "radn"])
+        if(met.var == "Classic_TT"){
+          x2.dag.classic_tt <- x2.tmp$Classic_TT - classic_tt.climatology[1:365, "Classic_TT"]  
+        }else{
+          x2.dag.classic_tt <- NA
+        }
+        xdatc <- rbind(xdatc, data.frame(year = yr, day = 1:nrow(x2.tmp), 
+                                       maxt = x2.dag.maxt, 
+                                       mint = x2.dag.mint,
+                                       rain = x2.dag.rain,
+                                       radn = x2.dag.radn,
+                                       Classic_TT = x2.dag.classic_tt))
+      }
+      xdatc$year <- as.factor(xdatc$year)
+      xdatcs <- subset(xdatc, select = c("year", "day", met.var))
+      names(xdatcs) <- c("year", "day", "met.var")
+      
       if(isFALSE(climatology)){
         gp1 <- ggplot2::ggplot() + 
           ggplot2::geom_line(data = xdats, ggplot2::aes(x = day, y = met.var, color = year)) +
           ggplot2::ylab(paste("Cumulative anomaly for", met.var, met.var.units)) + 
           ggplot2::geom_hline(yintercept = 0)        
       }else{
-        met.var.sd <- aggregate(met.var ~ day, data = xdats, FUN = sd)
-        met.var.mean <- aggregate(met.var ~ day, data = xdats, FUN = mean)
-        dmat <- data.frame(day = 1:365, q75 = met.var.sd$met.var + met.var.mean$met.var, q25 = met.var.mean$met.var - met.var.sd$met.var)
+        ### Need to compute this on the original data instead
+        # met.var.sd <- aggregate(met.var ~ day, data = xdatcs, FUN = sd)
+        # met.var.mean <- aggregate(met.var ~ day, data = xdatcs, FUN = mean)
+        met.var.q25 <- aggregate(met.var ~ day, data = xdatcs, FUN = quantile, probs = 0.25)
+        met.var.q75 <- aggregate(met.var ~ day, data = xdatcs, FUN = quantile, probs = 0.75)
+        dmat <- data.frame(day = 1:365, q75 = met.var.q75$met.var, q25 = met.var.q25$met.var)
         gp1 <- ggplot2::ggplot() + 
-          ggplot2::geom_ribbon(data = dmat, ggplot2::aes(x = day, ymin = q25, ymax = q75, fill = "25-75"), fill = "deepskyblue1", alpha = 0.2) +
+          ggplot2::geom_ribbon(data = dmat, ggplot2::aes(x = day, ymin = q25, ymax = q75), fill = "deepskyblue1", alpha = 0.2) +
           ggplot2::geom_line(data = xdats, ggplot2::aes(x = day, y = met.var, color = year)) +
           ggplot2::ylab(paste("Cumulative anomaly for", met.var, met.var.units)) + 
           ggplot2::geom_hline(yintercept = 0)
@@ -1453,7 +1506,7 @@ plot.met <- function(x, ..., years, met.var,
     if(any(met.var %in% c("high_maxt", "high_mint", "avg_maxt", "avg_mint", "low_maxt", "low_mint")))
       ylabs <- "Temperature (degree C)"
     
-    if(plot.type != "anomaly"){
+    if(!plot.type %in% c("anomaly", "quadrant-annual", "quadrant-month")){
       if(by == "year"){
         if(any(grepl("rain_sum", met.var)) && length(met.var) > 1){
           cat("Selected met variables:", met.var, "\n")
@@ -1508,6 +1561,10 @@ plot.met <- function(x, ..., years, met.var,
     if(by == "month" && isFALSE(climatology)){
       if(cumulative)
         stop("Not implemented yet", call. = FALSE)
+      if(length(met.var) == 1){
+        if(!met.var %in% c("avg_maxt", "avg_mint", "rain_sum"))
+          stop("For this option only 'avg_maxt', 'avg_mint' and 'rain_sum' are allowed", call. = FALSE)        
+      }
       stmp <- summary(x, by = "month", ...)      
       tmp <- reshape(stmp, 
                      drop = c("years", "days"),
@@ -1525,7 +1582,11 @@ plot.met <- function(x, ..., years, met.var,
       if(length(met.var) == 1){
         if(!met.var %in% c("avg_maxt", "avg_mint", "rain_sum"))
           stop("For this option only 'avg_maxt', 'avg_mint' and 'rain_sum' are allowed", call. = FALSE)        
+      }else{
+        if(length(met.var) > 2)
+          stop("choose one of 'avg_maxt', 'avg_mint' or 'rain_sum'", call. = FALSE)
       }
+      
       stmp <- summary(x2, by = "month", ...) ## This would be the climatology
       stmp$rain_sum_avg <- stmp$rain_sum / length(unique(x2$year))
       tmp <- reshape(stmp, 
@@ -1831,6 +1892,124 @@ plot.met <- function(x, ..., years, met.var,
         }
       }
       print(gp1)
+    }
+    
+    #### plot.type = 'qaudrant-annual' ----
+    if(plot.type == "quadrant-annual"){
+      ## by default I will compute average temperature on the x-axis and precipitation on the y-axis
+      stmp$avg_mean_temp <- with(stmp, (avg_maxt + avg_mint)/2)
+      
+      if(all(met.var == c("avg_maxt", "avg_mint"))){
+        if(missing(years)){
+          gp1 <- ggplot2::ggplot(data = stmp, ggplot2::aes(x = avg_mean_temp, y = rain_sum)) + 
+            ggplot2::geom_point() + 
+            ggplot2::geom_vline(xintercept = mean(stmp$avg_mean_temp), linetype = 2) + 
+            ggplot2::geom_hline(yintercept = mean(stmp$rain_sum), linetype = 2) + 
+            ggplot2::xlab("Average Annual Temperature (degree C)") + 
+            ggplot2::ylab("Annual precipitation (mm) ") 
+          print(gp1)
+        }else{
+          
+          stmp2 <- summary(x2, ...)
+          stmp2$avg_mean_temp <- with(stmp2, (avg_maxt + avg_mint)/2)
+          stmp$Year <- as.factor(stmp$year)
+          
+          gp1 <- ggplot2::ggplot() + 
+            ggplot2::geom_point(data = stmp2, ggplot2::aes(x = avg_mean_temp, y = rain_sum)) + 
+            ggplot2::geom_point(data = stmp, ggplot2::aes(x = avg_mean_temp, y = rain_sum, color = Year), size = 3) +
+            ggplot2::geom_vline(xintercept = mean(stmp$avg_mean_temp), linetype = 2) + 
+            ggplot2::geom_hline(yintercept = mean(stmp$rain_sum), linetype = 2) + 
+            ggplot2::xlab("Average Annual Temperature (degree C)") + 
+            ggplot2::ylab("Annual precipitation (mm) ") 
+          print(gp1)
+        }        
+      }else{
+        
+        if(length(met.var) != 2)
+          stop("length of 'met.var' should be equal to 2", call. = FALSE)
+        
+        ## The only other option I would consider is to plot thermal time
+        valid.xaxis <- c("high_classic_tt", "avg_classic_tt", "high_heatstress_tt", "avg_heatstress_tt")
+        if(!met.var[1] %in% valid.xaxis)
+          stop("only valid options for met.var[1] are:", valid.xaxis, call. = FALSE)
+        
+        valid.yaxis <- "rain_sum"
+        if(!met.var[2] %in% valid.yaxis)
+          stop("only valid options for met.var[2] are:", valid.yaxis, call. = FALSE)
+
+        if(!met.var[1] %in% names(stmp))
+          stop("met.var[1] not found in names of summary of met object", call. = FALSE)
+        
+        stmp$x_met_var <- stmp[[met.var[[1]]]]
+        
+        if(grepl("classic", met.var[1])) xlab1 <- "Classic"
+        if(grepl("heatstress", met.var[1])) xlab1 <- "HeatStress"
+        xlabs <- paste(xlab1, ylabs) 
+        
+        if(missing(years)){
+          gp1 <- ggplot2::ggplot(data = stmp, ggplot2::aes(x = x_met_var, y = rain_sum)) + 
+            ggplot2::geom_point() + 
+            ggplot2::geom_vline(xintercept = mean(stmp$x_met_var), linetype = 2) + 
+            ggplot2::geom_hline(yintercept = mean(stmp$rain_sum), linetype = 2) + 
+            ggplot2::xlab(xlabs) + 
+            ggplot2::ylab("Annual precipitation (mm) ") 
+          print(gp1)
+        }else{
+          
+          stmp2 <- summary(x2, ...)
+          stmp2$x_met_var <- stmp2[[met.var[1]]]
+          stmp$Year <- as.factor(stmp$year)
+          
+          gp1 <- ggplot2::ggplot() + 
+            ggplot2::geom_point(data = stmp2, ggplot2::aes(x = x_met_var, y = rain_sum)) + 
+            ggplot2::geom_point(data = stmp, ggplot2::aes(x = x_met_var, y = rain_sum, color = Year), size = 3) +
+            ggplot2::geom_vline(xintercept = mean(stmp$x_met_var), linetype = 2) + 
+            ggplot2::geom_hline(yintercept = mean(stmp$rain_sum), linetype = 2) + 
+            ggplot2::xlab(xlabs) + 
+            ggplot2::ylab("Annual precipitation (mm) ") 
+          print(gp1)
+        }
+      }
+    }
+    
+    #### plot.type = 'qaudrant-month' ----
+    if(plot.type == "quadrant-month"){
+      
+      dots <- list(...)
+      
+      if(is.null(dots$months))
+        stop("a selection of 'months' is needed (e.g. 5:10)", call. = FALSE)
+      
+      stmp2 <- summary(x2, months = dots$months)
+      ## by default I will compute average temperature on the x-axis and precipitation on the y-axis
+      stmp2$avg_mean_temp <- with(stmp2, (avg_maxt + avg_mint)/2)
+      
+      xlabel <- paste0("Months: ", as.character(deparse(dots$months)), " - Average Temperature (degree C)")
+      ylabel <- paste0("Months: ", as.character(deparse(dots$months)), " - Precipitation (mm)")
+      
+      if(missing(years)){
+        gp1 <- ggplot2::ggplot(data = stmp2, ggplot2::aes(x = avg_mean_temp, y = rain_sum)) + 
+          ggplot2::geom_point() + 
+          ggplot2::geom_vline(xintercept = mean(stmp2$avg_mean_temp), linetype = 2) + 
+          ggplot2::geom_hline(yintercept = mean(stmp2$rain_sum), linetype = 2) + 
+          ggplot2::xlab(xlabel) + 
+          ggplot2::ylab(ylabel)
+        print(gp1)
+      }else{
+        
+        stmp3 <- summary(x, months = dots$months)
+        stmp3$avg_mean_temp <- with(stmp3, (avg_maxt + avg_mint)/2)
+        stmp3$Year <- as.factor(stmp3$year)
+        
+        gp1 <- ggplot2::ggplot() + 
+          ggplot2::geom_point(data = stmp2, ggplot2::aes(x = avg_mean_temp, y = rain_sum)) + 
+          ggplot2::geom_point(data = stmp3, ggplot2::aes(x = avg_mean_temp, y = rain_sum, color = Year), size = 3) +
+          ggplot2::geom_vline(xintercept = mean(stmp2$avg_mean_temp), linetype = 2) + 
+          ggplot2::geom_hline(yintercept = mean(stmp2$rain_sum), linetype = 2) + 
+          ggplot2::xlab(xlabel) + 
+          ggplot2::ylab(ylabel) 
+        print(gp1)
+      }
     }
   }
   invisible(gp1)

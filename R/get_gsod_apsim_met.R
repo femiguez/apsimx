@@ -22,7 +22,8 @@
 #' \dontrun{
 #' require(GSODR)
 #' ## This will not write a file to disk
-#' gsd <- get_gsod_apsim_met(lonlat = c(-93,42), dates = c("2012-01-01","2012-12-31"),
+#' gsd <- get_gsod_apsim_met(lonlat = c(-93, 42), 
+#'                           dates = c("2012-01-01","2012-12-31"),
 #'                           fillin.radn = TRUE)
 #' summary(gsd)
 #' ## Check for reasonable ranges
@@ -30,8 +31,13 @@
 #' }
 #' 
 
-get_gsod_apsim_met <- function(lonlat, dates, wrt.dir = ".", filename = NULL, 
-                               distance = 100, station, fillin.radn = FALSE){
+get_gsod_apsim_met <- function(lonlat, 
+                               dates, 
+                               wrt.dir = ".", 
+                               filename = NULL, 
+                               distance = 100, 
+                               station, 
+                               fillin.radn = FALSE){
   
   if(!requireNamespace("GSODR", quietly = TRUE)){
     warning("The GSODR package is required for this function")
@@ -48,13 +54,13 @@ get_gsod_apsim_met <- function(lonlat, dates, wrt.dir = ".", filename = NULL,
   ## Get the station
   nr.st <- GSODR::nearest_stations(LAT = lonlat[2], LON = lonlat[1], distance = distance)
   
-  if(length(nr.st) == 0) stop("No stations found. Try increasing the distance.")
+  if(nrow(nr.st) == 0) stop("No stations found. Try increasing the distance.")
   
   if(!missing(station)){
     if(is.numeric(station)){
-      nr.st1 <- nr.st[station]
+      nr.st1 <- nr.st[station, ]
     }else{
-      wst <- which(nr.st %in% station)
+      wst <- which(station %in% nr.st$STNID)
       if(length(wst) == 0){
         stop("'station' not found within the range of near stations")
       }else{
@@ -62,7 +68,7 @@ get_gsod_apsim_met <- function(lonlat, dates, wrt.dir = ".", filename = NULL,
       }
     }
   }else{
-    nr.st1 <- nr.st[1] 
+    nr.st1 <- nr.st[1, ] 
   }
   
   dts <- as.numeric(format(as.Date(dates), "%Y"))

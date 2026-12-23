@@ -42,7 +42,7 @@ ssurgo2sp(
 
 \item{nlayers}{number of soil layers to generate}
 
-\item{carbon.to.om}{conversion factor from carbon to organic matter (default is 1.724). This is known as the \sQuote{von Bemmelen factor}.}
+\item{carbon.to.om}{conversion factor from carbon to organic matter (default is 1.724). This is known as the \sQuote{van Bemmelen factor}.}
 
 \item{pedotransfer.method}{\sQuote{Saxton-Rawls} or \sQuote{Tian-Horton}.}
 
@@ -59,7 +59,13 @@ Utility function to convert \acronym{SSURGO} data to soil profile
 \details{
 Some of the conversions use pedotrasnfer equations from Saxton and Rawls.
  Soil Water Characteristic Estimates by Texture and Organic Matter for Hydrologic Solutions.
- Soil Sci. Soc. Am. J. 70:1569–1578 (2006).
+ Soil Sci. Soc. Am. J. 70:1569–1578 (2006). 
+ 
+ For the van Bemmelen factor see Precocious 19th century soil carbon science by Minasny et al.
+ Geoderma Regional. Sep 2020
+ 
+ A critical review of the conventional SOC to SOM conversion factor. Douglas W. Pribyl.
+ Geoderma. 2010
 
 Download the data from \acronym{SSURGO} \cr
 This will generate csv files \sQuote{chorizon}, \sQuote{component} and \sQuote{mapunit}, \cr

@@ -98,6 +98,11 @@ inspect_apsimx_replacement <- function(file = "",
     ### Here we try a different root
     root <- list('Models.Core.Folder', NA)
     frn <- grep(root[[1]], apsimx_json$Children, fixed = TRUE)  
+    if(length(frn) == 0){
+      ## Maybe there are no folders and just simulations
+      root <- list('Models.Core.Simulation', NA)
+      frn <- grep(root[[1]], apsimx_json$Children, fixed = TRUE)
+    }
     if(length(frn) == 0)
       stop("Could not find 'root' for replacements", call. = FALSE)
   }
