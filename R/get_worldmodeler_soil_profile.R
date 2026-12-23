@@ -89,7 +89,7 @@ get_worldmodeler_soil_profile <- function(lonlat, soil.name, wrt.dir, filename, 
 #' @export
 #' @examples 
 #' \dontrun{
-#' ## Get soil profile properties for a single point
+#' ## Get weather for a single point
 #'   am1 <- get_worldmodeler_apsim_met(lonlat = c(-93, 42), 
 #'                                     dates = c("2010-01-01", "2013-12-31"))
 #'   if(inherits(am1, 'met')){

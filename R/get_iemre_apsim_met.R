@@ -19,16 +19,10 @@
 #' \dontrun{
 #' ## This will not write a file to disk
 #' iemre <- get_iemre_apsim_met(lonlat = c(-93,42), dates = c("2012-01-01","2012-12-31"))
-#' ## Note that solar radiation is not available, but can be filled in
-#' ## using the nasapower package
-#' iemre2 <- get_iemre_apsim_met(lonlat = c(-93,42), 
-#'                              dates = c("2012-01-01","2012-12-31"), 
-#'                              fillin.radn = TRUE)
 #' summary(iemre)
-#' summary(iemre2)
 #' 
 #' ## Still it is important to check this object
-#' check_apsim_met(iemre2)
+#' check_apsim_met(iemre)
 #' }
 #' 
 
@@ -58,11 +52,11 @@ get_iemre_apsim_met <- function(lonlat, dates, wrt.dir=".", filename=NULL,
   
   iem.json <- jsonlite::fromJSON(str1)
   
-  iem.dat <- as.data.frame(iem.json[[1]])
+  iem.dat <- as.data.frame(iem.json$data)
   
   iem.dat$year <- as.numeric(format(as.Date(iem.dat$date),"%Y"))
   
-  iem.dat$radn <- NA
+  iem.dat$radn <- iem.dat$solar_mj
   
   ## Dates sequence
   dates.seq <- seq(from = as.Date(dates[1]), to = as.Date(dates[2]), by = "day")
