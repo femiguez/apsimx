@@ -36,7 +36,7 @@ locations or specifically manipulated to understand the impact of particular soi
 Crop properties or cultivar specific parameters can also be investigated as a source of 
 model behavior. Finally, examples of management usually include planting date, fertilizer application, tillage or residue management and irrigation. All of these components can be sources of uncertainty and can be evaluated in a sensitivity analysis.
 
-When multiple parameters are evaluated performing model runs for all combinations can become prohibitive. For this reason, there are some combinations which can be more efficient and provide nearly the same amount of information. The suggestion here is to build complexity in the sensitivity analysis task gradually. For example, first choose one parameter and select 5-10 reasonable values, run the model and evaluate the model output. This is a one parameter at a time approach and it can be of great value in developing an intuition for the model behavior.
+When multiple parameters are evaluated, performing model runs for all combinations can become prohibitive. For this reason, there are some combinations which can be more efficient and provide nearly the same amount of information. The suggestion here is to build complexity in the sensitivity analysis task gradually. For example, first choose one parameter and select 5-10 reasonable values, run the model and evaluate the model output. This is a one parameter at a time approach and it can be of great value in developing an intuition for the model behavior.
 
 For a general introduction to sensitivity analysis see Saltelli et al. 2008. Global sensitivity analysis. The Primer.
 
@@ -181,6 +181,7 @@ X.mrrs$X
 ```
 
 The sensitivity package allows for decoupling the simulation runs and the analysis of the results.
+
 For example:
 
 ```{r sensitivity-decoupling, eval = FALSE}
@@ -202,5 +203,24 @@ sns.res.ag
 plot(sns.res.ag)
 ```
 
-I'm not running the code in this vignette to save time, but hopefully this is sufficient
-information to illustrate performing sensitivity analysis using package **apsimx** and **sensitivity**.
+### aggregating output
+
+By default, the function `sens_apsimx` summarizes (or aggregates) the results using the
+mean for each simulation run. The reason behind this is that APSIM often returns multiple 
+values per simulation run. For example, data are reported per day or year. When performing
+an analysis, for simplicity, we might just want the subsequent steps to be on a single value.
+However, different output variables might benefit from a different type aggregation. For
+example, we might just want to analyze the maximum value for yield, but the variance for
+soil moisture. This can be done by separating the simulation runs from the aggregation 
+step. This would be the suggested workflow:
+
+1. Run `sens_apsimx` using argument summary equal to 'none'
+2. Use function 'aggregate' with a specified function (e.g. mean or var)
+3. In step 2, consider using argument 'subset' (e.g. `subset = SimulationName == 'Wheat'`)
+4. Run function `summary` on the aggregated object from step 3
+
+Since this workflow decouples the simulation runs (which can take a long time) from the
+analysis it is more convenient than having to re-run the sensitivity analysis multiple 
+times if a different aggregation statistic is preferred.
+<!-- I'm not running the code in this vignette to save time, but hopefully this is sufficient -->
+<!-- information to illustrate performing sensitivity analysis using package **apsimx** and **sensitivity**. -->

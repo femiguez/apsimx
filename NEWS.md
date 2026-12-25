@@ -1,6 +1,8 @@
 **NEWS**
 
-## apsimx 2.8.2XX - 2026-12-08
+## apsimx 2.8.2XX - 2026-12-25
+
+- removed GSODR and associated functions
 
 - summary.met now allows for summarizing the data by month instead of 
 by year. Some plots using this option have been implemented in plot.met

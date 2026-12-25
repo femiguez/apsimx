@@ -573,7 +573,7 @@ if(run.multiple.soils.sens.apsimx){
   
   sim0 <- apsimx("MaizeSoybean.apsimx")
 
-  dir()
+  ## dir()
   dim(sim0)
   
   ggplot(data = sim0[sim0$SimulationName == "SimulationMaize", ], 
@@ -649,7 +649,7 @@ if(run.multiple.soils.sens.apsimx){
                               soil.profiles = sps,
                               cores = 2L)
   (Sys.time() - start)
-  #### There appears to be no benefit with such a small number of simulations,
+  #### There appears to be minimal benefit with such a small number of simulations,
   #### but it runs...
   
   #### Testing functionality of aggregate function ----
@@ -662,6 +662,20 @@ if(run.multiple.soils.sens.apsimx){
   summary(sns.soil0.c2.a2)
   
   summary(sns.soil0.c2.a1, select = "Maize.Total.Wt")
+  
+  ### Now I want both subset and select
+  sns.soil0.c2.a3 <- aggregate(sns.soil0.c2, 
+                               subset = SimulationName == "SimulationSoybean", 
+                               select = "Soybean.Total.Wt",
+                               FUN = var, na.rm = TRUE)
+  
+  summary(sns.soil0.c2.a3)
+
+  ## This fails with an acceptable error message  
+  # sns.soil0.c2.a3 <- aggregate(sns.soil0.c2, 
+  #                              subset = SimulationName == "SimulationSoybean", 
+  #                              select = "Maize.Total.Wt",
+  #                              FUN = var, na.rm = TRUE)
   
   ### Clean up
   file.remove("MaizeSoybean.apsimx")

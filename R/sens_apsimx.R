@@ -773,7 +773,6 @@ aggregate.sens_apsim <- function(x, by, FUN, ..., subset = NULL, select = NULL, 
   names(x$grid.sims) <- make.names(names(x$grid.sims), unique = TRUE)
 
   if(!is.null(select) && is.null(subset)){
-    ## select columns should not be in 'names(x$grid)'
     ggn <- unlist(lapply(select, FUN = grep, x = names(x$grid)))
     if(length(ggn) > 0)
       stop("'select' elements should not be in the 'grid' names", call. = FALSE)
@@ -789,18 +788,20 @@ aggregate.sens_apsim <- function(x, by, FUN, ..., subset = NULL, select = NULL, 
     subset.names <- all.vars(subset)
   }
   
-  if(!is.null(subset) && !is.null(select))
-    stop("This is not implemented yet", call. = FALSE)
-  
-  # dots <- list(...)
-  # 
-  # ### I need an option if subset gets passed as dots
-  # if(length(dots) > 0 && is.null(subset)){
-  #   edots <- eval(substitute(dots), x, parent.frame())
-  #   x$grid.sims <- subset(x$grid.sims, subset = edots)
-  #   if(nrow(x$grid.sims) == 0)
-  #     stop("'subset' resulted in zero rows", call. = FALSE)
-  # }
+  if(!is.null(subset) && !is.null(select)){
+    ## Let's do subset first and select second
+    x$grid.sims <- subset(x$grid.sims, subset = eval(subset, x$grid.sims))
+    if(nrow(x$grid.sims) == 0)
+      stop("'subset' resulted in zero rows", call. = FALSE)
+    ggn <- unlist(lapply(select, FUN = grep, x = names(x$grid)))
+    if(length(ggn) > 0)
+      stop("'select' elements should not be in the 'grid' names", call. = FALSE)
+    resp.sel <- unique(unlist(lapply(select, FUN = grep, x = names(x$grid.sims), value = TRUE)))
+    col.sel <- c(names(x$grid), resp.sel)
+    x$grid.sims <- subset(x$grid.sims, select = col.sel)  
+    subset.names <- all.vars(subset)
+  }
+
   ncol.orig <- ncol(x$grid.sims)
   x.names.orig <- names(x$grid.sims)
   
@@ -851,6 +852,8 @@ aggregate.sens_apsim <- function(x, by, FUN, ..., subset = NULL, select = NULL, 
     x$grid.sims <- subset(x$grid.sims, select = wnvn)
 
     nms.resp.var <- setdiff(names(x$grid.sims), names(x$grid))
+    if(length(nms.resp.var) == 0)
+      stop("No response variables selected.", call. = FALSE)
     rhs <- paste(names(x$grid), collapse = "+")
     lhs <- paste0("cbind(", paste(nms.resp.var, collapse = ","), ")")
     frm <- stats::as.formula(paste(lhs, "~", rhs))
