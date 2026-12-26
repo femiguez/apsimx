@@ -270,7 +270,7 @@ edit_apsimx_replace_soil_profile <-  function(file = "",
   ## Edit InitialWater if present
   if(inherits(soil.profile$initialwater, "initialwater_parms")){
     
-    wsiswn <- grepl("Models.Soils.Water", soil.node0) 
+    wsiswn <- grepl("Models.Soils.Water|Models.Soils.InitialWater", soil.node0) 
     soil.initialwater.node <- soil.node0[wsiswn][[1]]
     for(i in names(soil.profile$initialwater)){
       if(any(is.na(soil.profile$initialwater[[i]]))){

@@ -34,7 +34,7 @@ tmp.dir <- tempdir()
 Are you a user of APSIM-X ("Next Generation")? Are you a frequent user of R? Are you hoping for APSIM-X and R to interact with each other? Then the answer is the **apsimx** package, which allows you to inspect, edit, run and read files created by APSIM-X -- .apsim(x) files. New .apsimx files are based on the JSON (JavaScript Object Notation https://www.json.org/) format and it is used to communicate information to the APSIM-X engine. By using the 'jsonlite' R package **apsimx** can read and write ('inspect' and 'edit') files in this format. APSIM 'Classic' used an XML format and this type is now fully supported ('inspect', 'edit', 'run' and 'read').  For 'inspect' and 'edit' in the APSIM 'Classic' version I use the 'xml2' package. To run simulations the *apsimx* function (*apsim* for 'Classic') is available and results from the simulation can be imported as an R object with a dedicated function (*read_apsimx* 'NG' and *read_apsim* for 'Classic'). If you need to write scripts (regardless of whether you use the **apsimx** package or not) the vignette 'writing scripts' might be useful. The package is currently being developed and available at: https://github.com/femiguez/apsimx. 
 If you have any questions write to: femiguez *at* iastate.edu. 
 
-In part this package is inspired by previous work by Bryan Stanfill on the 'apsimr' package (previously available from CRAN and github: https://github.com/stanfill/apsimr). That package made it possible to not only run APSIM from R, but also to perform sensitivity analysis and model emulation using 'GAMS'. However, that package has not been maintained in the last five years and it does not work for the new APSIM-X framework. Another useful R package used to be 'APSIM', but it has been removed from CRAN (as of 2020-10-19) but as with 'apsimr' it has not been updated and it has somewhat of a different functionality. The 'APSIM' package was especially useful for creating weather ('.met') files. The functionality in *apsimx* goes beyond that in the removed 'APSIM' package. There is also a package 'APSIMBatch', but it has limited functionality.
+In part this package is inspired by previous work by Bryan Stanfill on the 'apsimr' package (previously available from CRAN and github: https://github.com/stanfill/apsimr). That package made it possible to not only run APSIM from R, but also to perform sensitivity analysis and model emulation using 'GAMS'. However, that package has not been maintained in the last years and it does not work for the new APSIM-X framework. Another useful R package used to be 'APSIM', but it has been removed from CRAN but as with 'apsimr' it has not been updated and it has somewhat of a different functionality. The 'APSIM' package was especially useful for creating weather ('.met') files. The functionality in *apsimx* goes beyond that in the removed 'APSIM' package. Another package that might be of interest is *metrica*.
 
 ## Background information
 
@@ -50,15 +50,15 @@ Holzworth et al. (2018). APSIM Next Generation: Overcoming challenges in moderni
 
 This package has been tested on (latest version):
 
-**Mac**: ApsimX version (2026-06) 8057 (R 4.5.2)
+**Mac**: ApsimX version (2026-08) 8099 (R 4.5.2)
 
 **Debian**: ApsimX version (2024-02) 7382 (R 4.1.2)
 
-**Windows**: ApsimX version (2026-06) 8057 and APSIM Classic 7.10-r4221 (R 4.5.3)
+**Windows**: ApsimX version (2026-08) 8099 and APSIM Classic 7.10-r4221 (R 4.5.3)
 
 ## Installing APSIM (Next Generation)
 
-For most functions in this package you need to have a version of APSIM-X (or 'Next Generation') installed (or APSIM 'Classic'). For Mac and Linux, for versions older than Sep 2021, first you need to install mono (https://www.mono-project.com/download/stable/) and then download and install APSIM (https://www.apsim.info/download-apsim/downloads/). **NOTE**: If you are using a version of APSIM Next Gen released after Sep 2021, you do **not** need to install mono. You will need the .NET Runtime 8.0 for Linux or Mac (go to dotnet microsoft), -> download -> dotnet -> 8.0. The **apsimx** package will try to detect both mono and APSIM (Classic and Next Generation). 
+For most functions in this package you need to have a version of APSIM-X (or 'Next Generation') installed (or APSIM 'Classic'). For Mac and Linux, for versions older than Sep 2021, first you need to install mono (https://www.mono-project.com/download/stable/) and then download and install APSIM (https://www.apsim.info/download-apsim/downloads/). **NOTE**: If you are using a version of APSIM Next Gen released after Sep 2021, you do **not** need to install mono. You will need a current .NET Runtime for Linux or Mac (go to dotnet microsoft), -> download -> dotnet -> 8.0. The **apsimx** package will try to detect both mono and APSIM (Classic and Next Generation). 
 
 **Mac**: For Mac it is also assumed that APSIM has been moved to 'Applications'.
 
@@ -70,7 +70,7 @@ If you have your own flavor of APSIM, then you need to set the path manually usi
 
 ## R functions for APSIM (Next Generation)
 
-The main functions in the package are (for now):
+The main functions in the package are:
 
 * **inspect_apsimx** simple inspecting of an .apsimx file. (It does not replace the GUI.)
 * **edit_apsimx** edit/modify an .apsimx file.
@@ -94,7 +94,8 @@ The main functions relevant for 'Classic' are:
 * **apsim_options** set global options: path for executable, examples and warnings.
 * **edit_apsim_xml** edit an XML file such as Maize.xml or Soil.xml
 
-See also 'optim' vignette for optimization options and 'sensitivity' vignette for sensitivity analysis.
+See also 'optim' vignette for optimization options and 'sensitivity' vignette 
+for sensitivity analysis.
 
 # Using 'apsimx'
 
@@ -124,8 +125,7 @@ ggplot(data = maize , aes(x = Date, y = Maize.AboveGround.Wt)) +
 
 ## Inspecting a file with 'inspect_apsimx': Why?
 
-Being able to inspect a file from within R is a functionality which was not considered in previous R packages. My first motivation for doing this was to be able to verify from within R that if I edited an APSIM(X) file, the editing worked as expected. The second use of 'inspect' is to be able to understand the structure of 'apsim' files better. A third useful aspect of 'inspect' is that it can be used to supply the path for a parameter that will be later edited. Another benefit of the inspect functions is that if you are running APSIM in a Linux cluster, you do not have access to the GUI, so these functions allow you to inspect your files in that environment. In addition, having this functionality within R allows to make these tasks repeatable. For complex inspections and manipulations of an .apsim(x) file the GUI is recommended. This package was originally designed to work with relatively simple .apsim(x) files, but functionality has evolved and it can handle more
-complex simulations.
+Being able to inspect a file from within R is a functionality which was not considered in previous R packages. My first motivation for doing this was to be able to verify from within R that if I edited an APSIM(X) file, the editing worked as expected. The second use of 'inspect' is to be able to understand the structure of 'apsim' files better. A third useful aspect of 'inspect' is that it can be used to supply the path for a parameter that will be later edited. Another benefit of the inspect functions is that if you are running APSIM in a Linux cluster, you do not have access to the GUI, so these functions allow you to inspect your files in that environment. In addition, having this functionality within R allows to make these tasks repeatable. For complex inspections and manipulations of an .apsim(x) file the GUI is recommended. This package was originally designed to work with relatively simple .apsim(x) files, but functionality has evolved and it can handle more complex simulations.
 
 ## Inspecting and Editing the 'Maize' example
 
@@ -168,7 +168,7 @@ There is another function that might be useful **inspect_apsimx_json** which can
 
 # Proposed workflow
 
-It is recommended that you start by creating an .apsim(x) file using the GUI. In following steps the goal could be, for example, to either perform sensitivity or uncertainty analysis using R. The functions included in this package are aimed at simplifying the process of running a simulation, changing the value of a variable/parameter and running the model again iteratively. Writing complex scripts requires a high level knowledge of both APSIM and R, but it is made possible with these tools. This is the proposed workflow:
+It is recommended that you start by creating an .apsim(x) file using the GUI. In following steps the goal could be, for example, to either perform sensitivity or uncertainty analysis using R. The functions included in this package are aimed at simplifying the process of running a simulation, changing the value of a variable/parameter and running the model again iterativelly. Writing complex scripts requires a high level knowledge of both APSIM and R, but it is made possible with these tools. This is the proposed workflow:
 
 1. Create a simulation using the APSIM GUI
 2. Identify variables/parameters that you want to modify (they need to be exposed in the .apsimx (JSON) or .apsim (XML) file)
@@ -205,7 +205,7 @@ sim$Date <- as.Date(sim$Date)
 ```
 
 ```{r apsimx-wheat-summary}
-## Calcualte summary statistics on all variables
+## Calculate summary statistics on all variables
 summary(sim)
 ## Plot data
 ggplot(data = sim, aes(x = Date, y = Yield)) + geom_point()
@@ -405,14 +405,20 @@ inspect_apsimx_replacement("Factorial", src.dir = extd.dir,
 inspect_apsimx_replacement("Factorial", src.dir = extd.dir,
                            root = list("Experiment", 1))
 ## We need to provide a node
-inspect_apsimx_replacement("Factorial", src.dir = extd.dir,
+inspect_apsimx_replacement("Factorial", 
+                           src.dir = extd.dir,
                            root = list("Experiment", 1), 
-                           node = "Base", display.available = TRUE)
+                           node = "Base", 
+                           display.available = TRUE,
+                           verbose = FALSE)
 ## We need to provide a node child
-inspect_apsimx_replacement("Factorial", src.dir = extd.dir,
+inspect_apsimx_replacement("Factorial", 
+                           src.dir = extd.dir,
                            root = list("Experiment", 1), 
-                           node = "Base", node.child = "Clock",
-                           display.available = TRUE)
+                           node = "Base", 
+                           node.child = "Clock",
+                           display.available = TRUE,
+                           verbose = FALSE)
 ```
 
 Here we stop at this level but it is possible to dig deeper using 'node.subchild' and 'node.subsubchild'. It is not possible at this point to dig deeper than 'node.sub5child' in the hierarchy level.
@@ -441,6 +447,15 @@ inspect_apsimx("Factorial.apsimx", src.dir = extd.dir,
                node = "Weather")
 ```
 
+It is also possible to use *node = 'Other'* to explore the structure. 
+
+```{r inspect-apsimx-factorial-other}
+inspect_apsimx("Factorial.apsimx", 
+               src.dir = extd.dir,
+               node = "Other",
+               parm = list(1, 0))
+```
+
 Following this structure, if we want to edit the path to the weather file we can use the following example.
 
 ```{r edit-apsimx-factorial-2}
@@ -451,7 +466,7 @@ edit_apsimx("Factorial.apsimx",
             value = "Ames.met")
 ```
 
-I won't be running the 'Factorial' example here, but if you are interested this is done in the folder 'tests' in the pacakge source. 
+I won't be running the 'Factorial' example here, but if you are interested this is done in the folder 'tests' in the package source. 
 
 # APSIM Inputs: Weather and Soil
 
@@ -479,7 +494,7 @@ Note that some utilities were available in the 'APSIM' package (loadMet, prepare
 
 The function **get_isric_soil_profile** will retrieve data from the ISRIC Soil Grid global dataset (https://isric.org/) and return an object of class *soil_profile* (see also *apsimx_soil_profile*). To derive some of the properties needed by APSIM pedotransfer functions from Saxton and Rawls (2006) were used. This is a work in progress and improvements and suggestions are welcome.
 
-In the USA, the function **get_ssurgo_soil_profile** will retrieve data from the SSURGO database through the **soilDB** R pacakge and will always return a list with objects of class *soil_profile*. Internally, it uses the **ssurgo2sp** function, which can be used to create an APSIM soil profile in two steps. The first step would be to obtain soil data through the 'FedData' R package by using the function **get_ssurgo** or use the **get_ssurgo_tables** in apsimx. The function **ssurgo2sp** can be used for conversion from **SSURGO** csv files to an object of class **soil_profile** and **apsimx_soil_profile** for generating a soil profile that can be used in APSIM-X. Finally, the function **edit_apsimx_replace_soil_profile** will batch replace the soil profile created by **apsimx_soil_profile** in a designated '.apsimx' file. Similarly, 'edit_apsim_replace_soil_profile' will batch replace the soil profile in a designated '.apsim' (Classic) file. I will be working on a more concrete tutorial at some point.
+In the USA, the function **get_ssurgo_soil_profile** will retrieve data from the SSURGO database through the **soilDB** R pacakge and will always return a list with objects of class *soil_profile*. Internally, it uses the **ssurgo2sp** function, which can be used to create an APSIM soil profile in two steps. The first step would be to obtain soil data by using the soil survey or use the **get_ssurgo_tables** in apsimx. The function **ssurgo2sp** can be used for conversion from **SSURGO** csv files to an object of class **soil_profile** and **apsimx_soil_profile** for generating a soil profile that can be used in APSIM-X. Finally, the function **edit_apsimx_replace_soil_profile** will batch replace the soil profile created by **apsimx_soil_profile** in a designated '.apsimx' file. Similarly, 'edit_apsim_replace_soil_profile' will batch replace the soil profile in a designated '.apsim' (Classic) file. I will be working on a more concrete tutorial at some point.
 
 In addition, there are is a function to compare soil profiles **compare_apsim_soil_profile**, which can be used to compare, numerically, one or more soil profiles and a **plot** method to visually compare this object.
 
@@ -506,18 +521,23 @@ aiu <- apsim_version(which = "inuse")
 
 **unit_conv**: Unit conversion utility
 
-**carbon_stocks**: function to calcualte carbon stocks.
+**carbon_stocks**: function to calculate carbon stocks.
 
-**check_apsim_met**: check an object of class 'met'
+**available_water_content**: function to calcualte available water content.
 
-**check_apsimx_soil_profile**: check an object of class 'soil_profile'
+**th_ptf**: alternative pedotranser function.
+
+**check_apsim_met**: check an object of class 'met'.
+
+**check_apsimx_soil_profile**: check an object of class 'soil_profile'.
 
 # Appendix
 
 Files in 'inst/extdata' and how they are used (ordered alphabetically):
 
 * **Ames.met**: used to run the Soybean.apsimx.
-* **Factorial.apsimx**: This file IS needed for the vignette.
+* **Clarion.soils**: soil profile stored in a soils format.
+* **Factorial.apsimx**: This file is needed for the vignette.
 * **ISUAG** (folder): SSURGO files to test the ssurgo2sp function.
 * **maize-factorial.apsim** file used to test the ability to inspect and edit factorial .apsim files (see 'inspect_apsim').
 * **maize-manager-folder.apsimx**: file used to test whether I need to modify inspect and edit functions when the management is inside a folder.
